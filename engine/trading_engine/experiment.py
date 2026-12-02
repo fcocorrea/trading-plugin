@@ -28,6 +28,11 @@ from .core.timeutil import parse_duration
 PLACEHOLDER = "CHANGE_ME"
 SETUP_VERSION_RE = re.compile(r"^v[1-9]\d*$")
 BAR_TYPES = ("time", "tick", "volume", "dollar")
+VOLUME_REQUIREMENTS = ("volume", "volume_ticks")
+TICK_VOLUME_WARNING = (
+    "volume is a tick count, not traded size: it does not replace real volume and can distort the "
+    "results. Label every result as built on tick volume; quote_volume and vwap are null"
+)
 EXECUTION_DELAYS = ("next_bar_open", "next_quote")
 STATE_SPACES = ("long_only", "short_only", "long_short")
 LABEL_TARGETS = ("return", "direction")
@@ -139,8 +144,14 @@ def _check_universe(setup: dict) -> str:
     symbols, requires = universe["symbols"], universe["requires"]
     if not isinstance(symbols, list) or not isinstance(requires, list):
         raise TradingError("universe: 'symbols' and 'requires' must be lists")
-    if "volume" not in requires:
-        raise TradingError("universe.requires must include 'volume': no traded size, no experiment")
+    wanted = [r for r in VOLUME_REQUIREMENTS if r in requires]
+    if not wanted:
+        raise TradingError(
+            "universe.requires must include 'volume'. If no source has real traded size, the user may "
+            "accept 'volume_ticks' instead: a tick count that is not volume and can distort the results"
+        )
+    if len(wanted) > 1:
+        raise TradingError("universe.requires: 'volume' and 'volume_ticks' cannot be mixed; choose one")
     for symbol in symbols:
         resolved = catalog.resolve(str(symbol), requires=requires)
         if resolved.market_id != universe["market"]:
@@ -375,6 +386,8 @@ def load_experiment(path: str | Path) -> Experiment:
 
     exp = Experiment(exp_dir, setup, labels, cadence, holdout, data_start, folds, trials, lookback)
     market = catalog.load_markets()[market_id]
+    if "volume_ticks" in setup["universe"]["requires"]:
+        exp.warnings.append(TICK_VOLUME_WARNING)
     if market.get("settlement") and not setup["costs"].get("funding_modeled", False):
         exp.warnings.append(
             f"market {market_id} has settlement '{market['settlement']}' that the engine does not model "

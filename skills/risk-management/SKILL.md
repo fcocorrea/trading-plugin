@@ -32,7 +32,11 @@ Consequences of a 100 USD account:
 
 ## Research data versus execution venue
 
-Signals are researched on the data source declared for each asset (it must have real traded volume). When execution is simulated on a different venue, such as Exness CFDs, which quote their own prices and have no exchange volume, treat it explicitly:
+Signals are researched on the data source declared for each asset. It must have real traded volume: volume is what shows the conviction behind a price move, so a move on heavy volume and the same move on thin volume are not the same signal.
+
+Tick volume (`volume_ticks`, see the `data-schema` skill) is the only alternative, and only when no source can provide real volume and the user explicitly authorizes it. Never switch to it on your own. It counts trades, not the quantity traded, so it does not measure conviction the same way and can distort the results. Any result that rests on it says so.
+
+When execution is simulated on a different venue, such as Exness CFDs, which quote their own prices and have no exchange volume, treat it explicitly:
 - The research venue's price is a proxy for the execution venue's price; the gap between them is a cost and a risk, not zero.
 - The spread model must come from the execution venue's own quotes (for example, recorded from MT5), not from the research venue.
 - Any result says which venue its costs assume.

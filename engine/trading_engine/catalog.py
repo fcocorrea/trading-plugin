@@ -54,6 +54,7 @@ REQUIREMENTS = {
     "trades": (lambda c: c.trades, "trades"),
     "quotes": (lambda c: c.quotes, "quotes"),
     "volume": (lambda c: c.has_volume, "trades"),
+    "volume_ticks": (lambda c: c.has_tick_volume, "trades"),
     "aggressor_side": (lambda c: c.aggressor_side, "trades"),
     "ts_recv": (lambda c: c.has_ts_recv, None),
 }

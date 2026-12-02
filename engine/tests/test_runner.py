@@ -111,6 +111,21 @@ def test_time_bars_fill_gaps_and_split_flow():
     assert bars["sell_volume"].to_list() == [2.0, 0.0, 0.0]
 
 
+def test_tick_volume_bars_count_ticks_and_leave_notional_null():
+    t0 = int(datetime(2024, 1, 1, tzinfo=timezone.utc).timestamp() * 1_000_000)
+    hour = 3_600_000_000
+    trades = pl.DataFrame({
+        "price": [100.0, 101.0, 103.0], "size": [1.0, 1.0, 1.0],
+        "quote_volume": pl.Series([None, None, None], dtype=pl.Float64),
+        "aggressor_side": [None, None, None], "ts_exchange_us": [t0 + 1, t0 + 2, t0 + 2 * hour + 5],
+    }, schema_overrides={"aggressor_side": pl.Utf8})
+    bars = time_bars(trades, "X", timedelta(hours=1))
+    assert bars["volume"].to_list() == [2.0, 0.0, 1.0]
+    assert bars["quote_volume"].null_count() == bars.height
+    assert bars["vwap"].null_count() == bars.height
+    assert bars["close"].to_list() == [101.0, 101.0, 103.0]
+
+
 def test_label_enters_at_next_open_and_exits_after_horizon():
     bars = pl.DataFrame({"open": [10.0, 11.0, 12.0, 15.0, 18.0]})
     labels = [Label("fwd_ret_2h", timedelta(hours=2), "return", True),

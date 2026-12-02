@@ -22,6 +22,7 @@ universe:
   symbols: [CHANGE_ME]              # assets declared in the workspace catalog/assets.yaml
   market: CHANGE_ME                 # every symbol must belong to it (catalog/markets.yaml)
   requires: [trades, volume]        # add quotes, aggressor_side or ts_recv when the design needs them
+                                    # no real volume anywhere and the user accepts the distortion risk: volume_ticks instead of volume
   eligibility_rule: CHANGE_ME       # point-in-time rule deciding which symbols are tradable at each date
 
 decision:

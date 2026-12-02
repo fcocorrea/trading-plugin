@@ -68,6 +68,21 @@ def test_generic_csv_quote_unit_volume(tmp_path):
     assert df["quote_volume"].to_list() == [5000.0]
 
 
+def test_generic_csv_tick_volume_defaults_to_one_per_row_without_notional(tmp_path):
+    p = tmp_path / "2025-01-01.csv"
+    p.write_text(f"ts,price\n{DAY_START_MS},100\n{DAY_START_MS + 1},101\n")
+    df = _csv_source(volume_unit="ticks").to_trades(p)
+    assert df["size"].to_list() == [1.0, 1.0]
+    assert df["quote_volume"].null_count() == 2
+
+
+def test_generic_csv_real_volume_still_requires_size(tmp_path):
+    p = tmp_path / "2025-01-01.csv"
+    p.write_text(f"ts,price\n{DAY_START_MS},100\n")
+    with pytest.raises(DataValidationError, match="size"):
+        _csv_source().to_trades(p)
+
+
 def test_generic_csv_without_ids_keeps_them_null(tmp_path):
     p = tmp_path / "2025-01-01.csv"
     p.write_text(f"ts,price,size\n{DAY_START_MS},100,1\n{DAY_START_MS + 1},100,1\n")

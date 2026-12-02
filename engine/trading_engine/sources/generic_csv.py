@@ -7,7 +7,7 @@ from pathlib import Path
 import polars as pl
 
 from ..core.errors import DataValidationError
-from ..core.interfaces import Capabilities
+from ..core.interfaces import TICK_VOLUME_UNIT, Capabilities
 from ..core.schema import QUOTES_SCHEMA, TRADES_SCHEMA, conform, quote_volume_expr
 from ..core.timeutil import days_between, detect_unit, to_us
 
@@ -37,14 +37,16 @@ class GenericCSV:
         return raw_dir / f"{day.isoformat()}.csv"
 
     def to_trades(self, raw: Path) -> pl.DataFrame:
-        df = _read_csv(raw, ["ts", "price", "size"])
+        counts_ticks = self.capabilities.volume_unit == TICK_VOLUME_UNIT
+        df = _read_csv(raw, ["ts", "price"] if counts_ticks else ["ts", "price", "size"])
         has_id = "trade_id" in df.columns
         has_side = "side" in df.columns
         unit = detect_unit(int(df["ts"].cast(pl.Int64).max()))
+        size = pl.lit(1.0) if counts_ticks and "size" not in df.columns else pl.col("size")
         out = df.select(
             (pl.col("trade_id") if has_id else pl.lit(None)).cast(pl.Int64).alias("trade_id"),
             pl.col("price").cast(pl.Float64),
-            pl.col("size").cast(pl.Float64),
+            size.cast(pl.Float64).alias("size"),
             to_us(pl.col("ts").cast(pl.Int64), unit).alias("ts_exchange_us"),
             (pl.col("side").cast(pl.Utf8).str.to_lowercase() if has_side
              else pl.lit(None, dtype=pl.Utf8)).alias("aggressor_side"),

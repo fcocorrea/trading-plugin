@@ -9,6 +9,7 @@ from typing import Protocol, runtime_checkable
 import polars as pl
 
 VOLUME_UNITS = ("base", "quote", "contracts")
+TICK_VOLUME_UNIT = "ticks"
 
 
 @dataclass(frozen=True)
@@ -18,12 +19,18 @@ class Capabilities:
     trades: bool
     quotes: bool
     aggressor_side: bool
-    volume_unit: str  # "base" | "quote" | "contracts" | "none"
+    volume_unit: str  # "base" | "quote" | "contracts" | "ticks" | "none"
     has_ts_recv: bool
 
     @property
     def has_volume(self) -> bool:
+        """Real traded size. Tick counts are not volume and never satisfy this."""
         return self.trades and self.volume_unit in VOLUME_UNITS
+
+    @property
+    def has_tick_volume(self) -> bool:
+        """Only a tick count: a proxy that the experiment must accept explicitly."""
+        return self.trades and self.volume_unit == TICK_VOLUME_UNIT
 
 
 @runtime_checkable

@@ -160,6 +160,8 @@ def cmd_run(args) -> int:
     print()
     print(f"{len(report.trials)} trials this invocation ({failed} failed); every one is in run_log/ and counts "
           "for the Deflated Sharpe. The sealed holdout was not read.")
+    for w in exp.warnings:
+        print(f"warning: {w}")
     print("IC mode: ts = time series per symbol and period, xs = cross-sectional per timestamp.")
     print("Signal before strategy: a baseline whose HAC interval includes zero does not justify climbing the model ladder.")
     return 1 if failed else 0

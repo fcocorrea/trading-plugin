@@ -4,7 +4,7 @@ description: "How the engine simulates orders: fill price against bid/ask, fees,
 ---
 # Execution model
 
-This is what the engine does or must do. The methodology behind it is ML4T ch16 (backtest protocol) and ch18 (transaction costs) in the `trading-cuantitativo` skill.
+This is what the engine does or must do. The methodology behind it is ML4T ch16 (backtest protocol) and ch18 (transaction costs) in the `quantitative-trading` skill.
 
 ## Time windows
 - Every period in an experiment is half-open, `[start, end)`: the end is excluded. The runner must use the same convention.

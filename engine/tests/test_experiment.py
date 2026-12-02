@@ -164,6 +164,46 @@ def test_volume_is_mandatory(exp_dir):
         load_experiment(exp_dir)
 
 
+def _declare_tick_assets(workspace):
+    (workspace / "catalog" / "sources.yaml").write_text(
+        "tick_csv:\n  status: implemented\n  capabilities:\n"
+        "    trades: true\n    quotes: false\n    aggressor_side: false\n"
+        "    volume_unit: ticks\n    has_ts_recv: false\n",
+        encoding="utf-8",
+    )
+    assets = {s: {"market": "crypto_perp_usdt", "source": "tick_csv", "streams": ["trades"]} for s in SYMBOLS}
+    (workspace / "catalog" / "assets.yaml").write_text(yaml.safe_dump(assets), encoding="utf-8")
+
+
+def test_volume_ticks_is_accepted_with_a_warning(exp_dir, isolated_env):
+    _declare_tick_assets(isolated_env)
+    setup = _setup(exp_dir)
+    setup["universe"]["requires"] = ["trades", "volume_ticks"]
+    _write_setup(exp_dir, setup)
+    exp = load_experiment(exp_dir)
+    assert any("tick count" in w and "distort" in w for w in exp.warnings)
+
+
+def test_real_volume_experiment_has_no_tick_warning(exp_dir):
+    assert not any("tick count" in w for w in load_experiment(exp_dir).warnings)
+
+
+def test_volume_ticks_needs_a_tick_source(exp_dir):
+    setup = _setup(exp_dir)
+    setup["universe"]["requires"] = ["trades", "volume_ticks"]
+    _write_setup(exp_dir, setup)
+    with pytest.raises(TradingError, match="volume_ticks"):
+        load_experiment(exp_dir)
+
+
+def test_volume_and_volume_ticks_cannot_be_mixed(exp_dir):
+    setup = _setup(exp_dir)
+    setup["universe"]["requires"] = ["trades", "volume", "volume_ticks"]
+    _write_setup(exp_dir, setup)
+    with pytest.raises(TradingError, match="cannot be mixed"):
+        load_experiment(exp_dir)
+
+
 def test_label_horizon_must_be_multiple_of_cadence(exp_dir):
     setup = _setup(exp_dir)
     setup["labels"][1]["horizon"] = "90min"

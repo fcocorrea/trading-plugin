@@ -58,6 +58,24 @@ def test_quote_volume_by_unit():
         quote_volume_expr("contracts")
 
 
+def test_tick_volume_has_no_notional():
+    df = pl.DataFrame({"price": [100.0], "size": [1.0]})
+    assert df.select(quote_volume_expr("ticks")).item() is None
+
+
+def test_tick_volume_is_not_real_volume():
+    ticks = Capabilities(trades=True, quotes=False, aggressor_side=False, volume_unit="ticks", has_ts_recv=False)
+    assert ticks.has_tick_volume and not ticks.has_volume
+    assert CAPS.has_volume and not CAPS.has_tick_volume
+
+
+def test_tick_volume_trades_pass_with_a_warning():
+    ticks = Capabilities(trades=True, quotes=False, aggressor_side=False, volume_unit="ticks", has_ts_recv=False)
+    rep = validate_trades(_trades([1.0, 1.0]), ticks, DAY)
+    assert rep.ok
+    assert any("tick count" in w for w in rep.warnings)
+
+
 def test_valid_trades_pass():
     assert validate_trades(_trades([1.0, 2.0, 0.5]), CAPS, DAY).ok
 

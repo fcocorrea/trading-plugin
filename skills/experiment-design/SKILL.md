@@ -25,7 +25,7 @@ Templates live in `${CLAUDE_PLUGIN_ROOT}/templates/experiment/`. Validate with `
 |---|---|---|
 | `strategy_id`, `setup_version` | identity | version `v1`, `v2`, ... |
 | `strategy_map` | family, edge source, PnL decomposition, failure modes (ch06) | family and edge source from `catalog/strategy_map.yaml`; at least 2 failure modes |
-| `universe` | symbols, market, data requirements, point-in-time eligibility | every symbol resolves on that market; `requires` includes `volume` |
+| `universe` | symbols, market, data requirements, point-in-time eligibility | every symbol resolves on that market; `requires` includes `volume`, or `volume_ticks` (tick count, a proxy the user accepted; never both) |
 | `decision` | cadence, bar sampling, snapshot, execution delay | cadence in `timeframes.yaml`; no same-bar fills |
 | `mapping` | score-to-trade: state space, entry logic, sizing | shorting only where the market allows it; sizing and exits follow the personal risk profile (`risk-management` skill) |
 | `constraints` | leverage and other hard limits | — |

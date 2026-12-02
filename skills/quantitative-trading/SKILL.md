@@ -1,5 +1,5 @@
 ---
-name: trading-cuantitativo
+name: quantitative-trading
 description: "Knowledge base from \"Machine Learning for Trading, Third Edition\" by Stefan Jansen. Use when applying the ML4T workflow for quantitative trading: backtesting and walk-forward validation, labels and feature engineering, multiple-testing control (DSR), gradient boosting and deep learning for returns, portfolio construction, transaction costs, risk management, live trading and MLOps; or studying the book and referencing its concepts."
 argument-hint: "[topic, framework or chapter number]"
 ---

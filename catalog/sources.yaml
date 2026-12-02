@@ -22,7 +22,7 @@ generic_csv:
     trades: true
     quotes: true
     aggressor_side: false           # switch to true if your CSV has a reliable side column
-    volume_unit: base               # base | quote | contracts: the real unit
+    volume_unit: base               # base | quote | contracts: the real unit. ticks only if no real volume exists (meets volume_ticks, not volume)
     has_ts_recv: false
   notes: "Your own CSV files in data/raw/generic_csv/{SYMBOL}/{stream}/{YYYY-MM-DD}.csv. Format in skills/add-source."
 

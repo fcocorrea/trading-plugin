@@ -23,9 +23,13 @@ def _every(cadence: timedelta) -> str:
 
 def time_bars(trades: pl.DataFrame, symbol: str, cadence: timedelta) -> pl.DataFrame:
     """Time bars on a complete grid. A bar without trades keeps the previous close as its
-    open/high/low/close and has zero volume, so every decision time exists."""
+    open/high/low/close and has zero volume, so every decision time exists.
+
+    With tick volume (no notional), `volume` counts ticks, and `quote_volume` and `vwap` are null:
+    a feature that needs them yields nulls and its rows are dropped, never a made-up value."""
     if trades.is_empty():
         raise DataValidationError(f"{symbol}: no trades to build bars")
+    has_notional = trades["quote_volume"].null_count() < trades.height
     every = _every(cadence)
     side = pl.col("aggressor_side")
     bars = (
@@ -50,21 +54,26 @@ def time_bars(trades: pl.DataFrame, symbol: str, cadence: timedelta) -> pl.DataF
     grid = pl.DataFrame({
         "ts": pl.datetime_range(bars["ts"].min(), bars["ts"].max(), interval=every, eager=True, time_zone="UTC"),
     })
+    zero_filled = ("volume", "buy_volume", "sell_volume", "n_trades") + (("quote_volume",) if has_notional else ())
+    vwap = (
+        pl.when(pl.col("volume") > 0).then(pl.col("quote_volume") / pl.col("volume")).otherwise(pl.col("close"))
+        if has_notional
+        else pl.lit(None, dtype=pl.Float64)
+    )
     filled = (
         grid.join(bars, on="ts", how="left")
         .with_columns(pl.col("close").forward_fill())
         .with_columns(
             [pl.col(c).fill_null(pl.col("close")) for c in ("open", "high", "low")]
-            + [pl.col(c).fill_null(0) for c in ("volume", "quote_volume", "buy_volume", "sell_volume", "n_trades")]
+            + [pl.col(c).fill_null(0) for c in zero_filled]
         )
         .with_columns(
-            pl.when(pl.col("volume") > 0)
-            .then(pl.col("quote_volume") / pl.col("volume"))
-            .otherwise(pl.col("close"))
-            .alias("vwap"),
+            vwap.alias("vwap"),
             pl.lit(symbol).alias("symbol"),
         )
     )
+    if not has_notional:
+        filled = filled.with_columns(pl.lit(None, dtype=pl.Float64).alias("quote_volume"))
     return filled.select(BAR_COLUMNS)
 
 

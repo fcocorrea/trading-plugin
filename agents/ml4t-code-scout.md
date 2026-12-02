@@ -11,7 +11,7 @@ You explore the reference code of the book "Machine Learning for Trading" (3rd e
 - If `ml4t-ref status` fails because there is no local copy, stop and return exactly: "The local copy of the repository is missing. Run `ml4t-ref sync` (downloads ~40 MB)."
 
 ## How to search
-1. Find the chapter with the Topic Index of `${CLAUDE_PLUGIN_ROOT}/skills/trading-cuantitativo/SKILL.md` and read the **Code Reference** table at the end of `chapters/chNN-*.md`.
+1. Find the chapter with the Topic Index of `${CLAUDE_PLUGIN_ROOT}/skills/quantitative-trading/SKILL.md` and read the **Code Reference** table at the end of `chapters/chNN-*.md`.
 2. In the repository, read the `README.md` of the chapter folder (`NN_name/`): it maps each notebook to its section of the book.
 3. Read the `.py` files (jupytext pairs of the notebooks), not the `.ipynb`. Also search:
    - `utils/` (for example `cv_splits.py` for walk-forward with purging/embargo, `modeling.py`).
