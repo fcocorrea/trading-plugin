@@ -1,0 +1,125 @@
+---
+name: strategy-discovery
+description: Discovers profitable trading strategies from data. Picks or takes the asset, timeframe and style (scalping, day trading, swing), proposes strategies built on volume and technical indicators (moving averages, oscillators, VWAP, bands, candles; Murphy's technical analysis), implements each one in Python, backtests it with costs, and repeats with a fixed budget without repeating strategies already evaluated. Use when the user asks to find, discover or propose a profitable strategy, or to backtest a technical-indicator strategy.
+---
+# Strategy discovery
+
+The goal is a strategy whose edge survives costs out of sample, not the best backtest of many tries. The loop below is allowed to end with "no profitable strategy found": that is a valid result and it gets documented like any other.
+
+Every rule of the plugin applies: `experiment-design` (versioned setup, sealed holdout, search accounting), `data-schema` (volume), `execution-model` (no look-ahead, costs), `risk-management` (sizing and exits) and `trading-metrics` (layers, Deflated Sharpe).
+
+## Inputs
+
+**Assets.** The user's, if given. Otherwise choose one: first among the assets already declared in the workspace (`trading-engine assets`), else propose one on a market that is `implemented` (today `crypto_perp_usdt`) and declare it with `/trading:add-asset`. Say what you chose and why.
+
+**Data.** Check what is stored (`trading-engine check-data <SYMBOL>`). If data is missing, download it from a free source the engine implements (today Binance USD-M `aggTrades`, which has real volume) with `trading-engine fetch`, one day first, then the range.
+- Other free providers (Dukascopy, HistData, TrueFX, Tickstory, ForexSB, a platform export) deliver files that the user downloads. They enter through `generic_csv` (format in the `add-source` skill) and only on a market that is `implemented`. If the market is not, say so; never bypass the check.
+- Their forex volume is usually a tick count. Real volume is the rule; tick volume (`volume_ticks`) is used only if no source gives real volume and the user authorizes it (`data-schema`).
+- Never use paid sources without the user's authorization.
+
+**Style and timeframe.** The decision cadence comes from `catalog/timeframes.yaml`. If the user does not choose, propose one and justify it.
+
+| Style | Typical cadence | Holding |
+|---|---|---|
+| Scalping | 1m, 5m | minutes |
+| Day trading | 15m, 1h | within the day |
+| Swing | 4h, 1d | days |
+
+Costs weigh more as the cadence shortens. With trades only the spread is estimated, so a scalping edge must survive the cost sweep with margin.
+
+## Volume
+
+Volume measures the conviction behind a move: a breakout on heavy volume and the same breakout on thin volume are different signals. Every strategy uses volume explicitly (confirmation, divergence, climax, VWAP, buy/sell flow from `buy_volume` and `sell_volume`). The volume rules are in `references/murphy.md`. If the experiment runs on `volume_ticks`, say so in the strategy document and in every result.
+
+## Do not repeat strategies
+
+Before proposing anything, read every `experiments/*/strategy.md` of the workspace: the header, the description and the conclusions.
+- A strategy is the same if its indicators, entry logic and exit logic match, whatever the parameter values. Changing a parameter or the asset is a re-test of the same strategy, not a new one, unless the user asks for it.
+- A rejected strategy is not proposed again, and neither is one that only renames or reorders the same rules.
+- Trials accumulate across runs. The Deflated Sharpe uses the number of trials of all earlier strategies tested on the same asset and period, plus the current ones.
+
+## Loop
+
+1. **Propose.** One hypothesis with an economic mechanism: who is on the other side and why the edge should exist. Draw indicator ideas from `references/murphy.md` (trend, moving averages, oscillators, volume, candles, patterns). Combine at most a few; every extra rule is a degree of freedom.
+2. **Find the reference.** Per the workspace rules, find the book's implementation for labels, walk-forward, backtest, costs and risk with the `ml4t-code-scout` agent, and cite the permalinks in `research.md`.
+3. **Create the folder** `experiments/<descriptive_name>/` in the workspace. The name says what the strategy does, in `snake_case` (for example `vwap_pullback_volume_confirmation_1h`). It must not exist.
+   ```
+   experiments/<descriptive_name>/
+   ├── strategy.md         description first, conclusions at the end of the run
+   ├── strategy.py         the rules: `signals(bars)` returns the wanted side after each close
+   ├── test_strategy.py    tests of the rules
+   ├── setup.yaml, training/, features.py, research.md   the experiment of `experiment-design`
+   └── run_log/            written by the engine
+   ```
+4. **Write `strategy.md` before any code** (template below).
+5. **Make it an experiment.** Express the indicators as causal feature families in `features.py` (role `signal`), fill `setup.yaml`, `training/` (linear baseline) and `research.md`. `trading-engine check-experiment` must pass. `trading-engine run` then gives the signal diagnostics (rank IC with HAC) of the indicators before any strategy outcome is looked at.
+6. **Implement the rules** in `strategy.py`: `signals(bars)` receives the bars of the symbol (same columns as a feature family) and returns a DataFrame with the same number of rows and an integer column `side`: +1 long, -1 short, 0 flat, the position wanted after the close of each bar.
+   - Causal, like a feature family: the backtest recomputes the signal on truncated histories and refuses one that reads the future (`LookAheadError`).
+   - Only values allowed by `mapping.position_state_space` (`long_only`, `short_only`, `long_short`).
+   - The strategy gives the direction. Entry timing (next open), ATR stops and targets, size, costs and kill switches come from `setup.yaml` and `risk_profile.yaml`, and the backtest applies them the same way to every strategy. A strategy never loosens them. Run `trading-engine check-risk`.
+   - Every filter in the rules is part of the strategy's signature and a degree of freedom.
+7. **Test the rules** in `test_strategy.py`, with the engine's interpreter: fixtures with known outcomes, and a look-ahead test (recompute on a truncated history and compare the past). They must pass.
+8. **Backtest** with `trading-engine backtest experiments/<name>` (`/trading:backtest`). It is the shared harness of the engine, so every strategy is simulated the same way and results compare:
+   - Data in `[data_start, holdout start)`; the holdout is never read. Evaluated on the validation windows of the fold plan of the primary label. Parameters are fixed in `strategy.md` before looking at validation, or chosen on the training windows only.
+   - Fills at the next bar's open, ATR stop and target fixed at entry, stop first when both are touched, fixed fractional sizing rounded down to the lot step (below the minimum lot the trade is skipped and counted), fees and slippage from `setup.yaml`, losing-streak pause and drawdown ladder from the risk profile.
+   - It needs `costs.slippage_bps` (the estimated half spread, with `estimated_half_spread`) and the contract specification of the symbol in `risk_profile.yaml` (`account.symbols`). **Ask the user for the specification** (contract size, minimum lot, lot step, maximum lot, leverage if used); never assume it.
+   - Reports the cost sweep and the break-even cost, the same signal at random timing with the same exits (the baseline for entries that carry no edge), holding with the same exposure, and the Deflated Sharpe.
+   - One symbol per experiment. Trailing stop, break-even and partial closes are not simulated: if the profile enables them the backtest refuses to run. Results exclude funding.
+   - Trials accumulate by themselves: every backtest logged in any experiment of the workspace on the same symbol and an overlapping period counts for the Deflated Sharpe, including discarded ones. Any change to `strategy.py` is a new trial.
+9. **Judge** with the criterion below.
+10. **Review.** The `bias-reviewer` agent reviews any strategy before it is called profitable; the `results-analyst` agent interprets the numbers.
+11. **Document.** Complete the conclusions in `strategy.md` and set its status, also when it is rejected. Rejections are information for the next run.
+12. **Repeat or stop.** If it is not profitable, go back to step 1 with a different strategy. Stop at the first profitable one, or when the budget is spent: 8 strategies per run unless the user sets another number. Then report honestly.
+
+## Profitable means (on the validation windows, never the holdout)
+
+All of these, together:
+- Net return after fees and slippage is positive.
+- At least 100 trades. With fewer, the result is noise.
+- Positive in at least 60% of the folds, not only in the aggregate.
+- Survives costs at twice the assumed level (break-even cost at least 2x).
+- Deflated Sharpe probability of at least 0.95 with the accumulated trial count (`ml4t-diagnostic`).
+- Maximum drawdown below the first level of the profile's drawdown ladder that stops new positions.
+- Beats at least 95% of the draws of the same signal at random timing, with the same exits.
+
+The backtest checks all of these and prints them. The numbers are defaults; the user may change them in `evaluation.criteria` of `setup.yaml` (`min_trades`, `min_positive_fold_share`, `min_cost_multiple`, `min_dsr`, `min_random_percentile`), and the strategy document records the ones used.
+
+A profitable strategy is a candidate, not a conclusion. Offer the user the sealed holdout once, only if they ask, with the pipeline frozen.
+
+## `strategy.md`
+
+```markdown
+---
+status: proposed        # proposed | implemented | profitable | rejected | inconclusive
+signature: <indicators + entry logic + exit logic, no parameter values>
+style: <scalping | day trading | swing>
+timeframe: <cadence>
+assets: [<SYMBOL>]
+volume: <real | ticks>
+trials: <configs counted for the Deflated Sharpe, this strategy only>
+---
+# <descriptive name>
+
+## Description
+What it does, in plain words: the market behavior, the indicators and why.
+
+## Rules
+Entry, exit, filters, how volume confirms, parameters and their pre-registered values.
+
+## Data
+Asset, source, period, cadence, folds.
+
+## Expected risks
+How it fails (failure modes of the strategy map).
+
+## Conclusions   <!-- written when the run ends -->
+Metrics per fold, trades, costs, break-even cost, skipped signals, accumulated trials, Deflated Sharpe, comparison with the baselines, verdict and what was learned. Say that results exclude funding, which spread was used, and whether volume was real or ticks.
+```
+
+## Never
+
+- Select or tune on the holdout, or look at it before the user asks.
+- Count only the winning strategy: every strategy and every config is a trial.
+- Report a result without costs, without its period and without its trial count.
+- Invent numbers or data. If a step fails, report it.
+- Give financial advice. The output is research.

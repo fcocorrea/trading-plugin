@@ -15,9 +15,9 @@ Copy this file to the root of your workspace repository (not the plugin's).
 
 ## Personal risk management
 - `risk_profile.yaml` at the workspace root holds the user's personal risk rules; follow the `risk-management` skill and validate it with `trading-engine check-risk`.
-- At most 1% of equity at risk per trade and 3% across all open trades, one position at most 25% of equity; RSI gate (no buys above 70, no sells below 30); a 2-hour pause after 3 consecutive losing trades across the portfolio, plus a graduated drawdown kill switch; reward/risk between 1.5 and 3; every distance in ATR multiples, never in price units.
+- At most 1% of equity at risk per trade and 3% across all open trades, one position at most 25% of equity; a 2-hour pause after 3 consecutive losing trades across the portfolio, plus a graduated drawdown kill switch; reward/risk between 1.5 and 3; every distance in ATR multiples, never in price units.
 - Where a personal rule and the book differ, the book wins; the `risk-management` skill records each decision.
-- The simulated account is Exness Standard Cent (10,000 USC = 100 USD, MT5). Broker conditions come from the user's MT5 terminal, never from memory.
+- The simulated account is not tied to any broker or platform. Its broker conditions (leverage, margin call, stop-out, symbol specifications) come from the user, never from memory: ask how they want to fill them.
 - Never loosen a value under `limits` or `kill_switch`: only the user changes them.
 
 ## Data

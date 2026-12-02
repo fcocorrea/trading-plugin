@@ -167,22 +167,68 @@ def cmd_run(args) -> int:
     return 1 if failed else 0
 
 
+def _pct(value, signed: bool = False) -> str:
+    return "-" if value is None or value != value else format(value, "+.2%" if signed else ".2%")
+
+
+def cmd_backtest(args) -> int:
+    from .backtest.runner import run_backtest  # deferred import: only this command needs the research stack
+
+    report = run_backtest(args.path, rerun=args.rerun, draws=args.draws,
+                          progress=lambda msg: print(f"  {msg}", flush=True))
+    r, s = report.result, report.result["summary"]
+    exp = report.experiment
+    print()
+    print(f"{exp.strategy_id} {exp.setup['setup_version']} - backtest on {report.symbol}, {r['windows']} validation "
+          f"windows (folds of {r['label_folds']}); the sealed holdout was not read. Run {report.run_id}")
+    print(f"net return, folds compounded: {_pct(s['net_return'], True)} | per fold: "
+          + ", ".join(_pct(f, True) for f in s["fold_returns"]))
+    print(f"trades {s['n_trades']} | hit rate {_pct(s['hit_rate'])} | expectancy {_fmt(s['expectancy'], '.4f')} | "
+          f"avg win {_fmt(s['avg_win'], '.4f')} / avg loss {_fmt(s['avg_loss'], '.4f')} | "
+          f"skipped by minimum lot {s['skipped_min_lot']}"
+          + (f" | skipped for a non-positive stop {s['skipped_invalid_stop']}" if s["skipped_invalid_stop"] else ""))
+    print(f"Sharpe (annualized) {_fmt(s['sharpe_annualized'], '.2f')} | max drawdown {_pct(s['max_drawdown'])} | "
+          f"average exposure {_pct(s['avg_exposure'])}" + (f" | halted: {s['halted']}" if s["halted"] else ""))
+    print(f"costs: fees {s['fees']:.4f} + slippage {s['slippage']:.4f} on gross {s['gross_pnl']:.4f}; "
+          f"assumed one-way cost {r['one_way_bps_assumed']:.2f} bps")
+    print("cost sweep (one-way bps, same mix of fees and slippage): "
+          + " | ".join(f"{c['one_way_bps']:g}: {_pct(c['net_return'], True)}" for c in r["cost_sweep"]))
+    be, multiple = r["break_even_cost_bps"], r["cost_multiple"]
+    print("break-even cost: " + ("above the 1000 bps cap" if be is None else
+          f"{be:.2f} bps ({'-' if multiple is None else format(multiple, '.1f')}x the assumed cost)"))
+    base = r["random_baseline"]
+    print("same signal at random timing, same exits: " + (
+        "not computable (the strategy made no trades)" if base is None else
+        f"the strategy beats {base['percentile']:.0%} of {base['draws']} draws (median {_pct(base['median'], True)}, "
+        f"5-95%: {_pct(base['p05'], True)} to {_pct(base['p95'], True)})"))
+    print(f"hold with the same exposure: {_pct(r['hold_baseline_return'], True)}")
+    print(f"Deflated Sharpe: {_fmt(r['deflated_sharpe'], '.3f')} with {r['trials']['count']} trials logged on "
+          f"{report.symbol} over this period, across the workspace")
+    for name, ok in r["criteria"]["checks"].items():
+        print(f"  [{'ok' if ok else 'NO'}] {name}")
+    print("verdict: " + ("candidate - every criterion is met. Review it with bias-reviewer; the holdout stays sealed "
+                         "until you ask" if r["criteria"]["all_met"] else "not profitable under the criteria"))
+    for w in report.warnings:
+        print(f"warning: {w}")
+    return 0
+
+
 def cmd_check_risk(args) -> int:
-    from .risk import load_risk_profile
+    from .risk import LABEL_FIELDS, load_risk_profile
 
     profile = load_risk_profile(args.path)
     account, limits, tm = profile.account, profile.limits, profile.management
-    rsi, streak = limits["rsi_filter"], profile.kill_switch["consecutive_losses"]
+    streak = profile.kill_switch["consecutive_losses"]
     rr = limits["reward_risk"]
+    labels = " ".join(str(account[k]) for k in LABEL_FIELDS if account.get(k))
     print(f"OK {profile.path}")
-    print(f"account: {account['broker']} {account['type']} ({account['platform']}), "
+    print(f"account: {labels + ', ' if labels else ''}"
           f"{account['initial_balance']} {account['currency']} = {profile.initial_balance_usd:.2f} USD")
     print(f"risk per trade: {profile.risk_per_trade_pct}% of equity (limit {limits['max_risk_per_trade_pct']}%), "
           f"total open risk <= {limits['max_total_risk_pct']}%, one position <= {limits['max_position_pct']}% of equity")
     print(f"stop-loss {profile.stop_atr} ATR | take-profit {profile.take_profit_atr} ATR | "
           f"reward/risk {profile.reward_risk:.2f} (allowed {rr['min']}-{rr['max']})")
-    print(f"ATR({profile.raw['volatility']['period']}) at entry | RSI({rsi['period']}) gate: "
-          f"no buys above {rsi['no_buy_above']}, no sells below {rsi['no_sell_below']}")
+    print(f"ATR({profile.raw['volatility']['period']}) at entry, fixed for the life of the trade")
     print(f"kill switch: pause {streak['pause']} after {streak['losses']} consecutive losing trades; drawdown ladder "
           + ", ".join(f"{lvl['drawdown_pct']}% {lvl['action']}" for lvl in profile.kill_switch["drawdown_ladder"]))
     for name in ("trailing_stop", "break_even", "partial_closes"):
@@ -235,6 +281,12 @@ def build_parser() -> argparse.ArgumentParser:
     rn.add_argument("--config", action="append", help="only this model config name (repeatable)")
     rn.add_argument("--rerun", action="store_true", help="train again even if an identical run exists")
     rn.set_defaults(func=cmd_run)
+
+    bt = sub.add_parser("backtest", help="backtest the experiment's strategy.py over its validation windows")
+    bt.add_argument("path", help="experiment folder")
+    bt.add_argument("--rerun", action="store_true", help="simulate again even if an identical backtest exists")
+    bt.add_argument("--draws", type=int, default=200, help="random-timing baseline draws (default 200)")
+    bt.set_defaults(func=cmd_backtest)
 
     k = sub.add_parser("check-risk", help="validate the personal risk profile of the workspace")
     k.add_argument("path", nargs="?", help="risk_profile.yaml (default: <workspace>/risk_profile.yaml)")

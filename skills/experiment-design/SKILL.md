@@ -70,6 +70,8 @@ Explore freely inside the invariants. A **parameter** change keeps the version: 
 
 Signal is the rank IC with Newey-West (HAC) inference from `ml4t-diagnostic`: cross-sectional per timestamp with at least 10 symbols, otherwise time series per symbol and period (the book's `min_cross_section` rule). Strategy simulation, costs and the Deflated Sharpe are phase 2.
 
+`trading-engine backtest <folder>` (see the `strategy-discovery` skill) simulates a rule-based `strategy.py` of the experiment on the validation windows of the primary label: costs, risk profile, cost sweep, random-timing baseline and the Deflated Sharpe with the trials accumulated in the workspace. It needs `costs.slippage_bps` and the contract specification of the symbol in `risk_profile.yaml`. Optional `evaluation.criteria` overrides the profitability thresholds.
+
 ## Diagnostics order (ch06)
 
 Model diagnostics (does it learn and generalize across folds) → signal diagnostics (rank IC, ICIR) → strategy outcomes (net Sharpe, drawdown, turnover, break-even cost). Strategy outcomes come last; optimizing them at every micro-decision overfits the simulator.

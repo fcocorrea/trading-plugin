@@ -43,10 +43,11 @@ Un laboratorio de investigación multimercado para Claude Code, construido sobre
 | Grabador de bookTicker en vivo (`record`) | implementado, no probado contra la red |
 | Mercado de perpetuos cripto (reglas de comisiones) | implementado; funding no modelado |
 | Código de referencia del libro (`ml4t-ref`, `ml4t-code-scout`) | implementado |
-| Perfil de riesgo personal (`risk_profile.yaml`, `check-risk`) | implementado; lo aplica la simulación de la fase 2 |
+| Perfil de riesgo personal (`risk_profile.yaml`, `check-risk`) | implementado; `backtest` aplica el tamaño, el stop y el take-profit en ATR, la pausa por racha y la escalera de drawdown (trailing, break-even y cierres parciales aún no) |
 | Runner fase 1: barras de tiempo, features con chequeo de look-ahead, labels, modelos walk-forward, rank IC con HAC (`run`) | implementado, probado con datos sintéticos |
 | Registro de corridas (`run_log/`: SQLite + predicciones, direccionado por contenido) | implementado |
-| Runner fase 2: simulación de estrategia, costos, barrido de costos, Deflated Sharpe | **pendiente** |
+| Backtest de estrategias basadas en reglas (`backtest`): simulación por barras con costos, perfil de riesgo, barrido de costos, líneas base y Deflated Sharpe acumulado entre experimentos | implementado, probado con datos sintéticos; un símbolo por experimento; sin trailing, break-even ni cierres parciales; funding no modelado |
+| Runner fase 2: simulación de las predicciones de los modelos de `run` | **pendiente** |
 | Barras de ticks, de volumen y de dólares; ejecución `next_quote` | **pendiente** |
 | `compare` | **pendiente** |
 | bookTicker histórico de Binance | **no verificado**: usar `record` |
@@ -81,7 +82,7 @@ Si no defines `TRADING_LAB_HOME`, el workspace es el directorio actual. Abre Cla
 
 ### 3. Revisar tu perfil de riesgo
 
-`/trading:risk-profile` muestra y valida `risk_profile.yaml`. Mientras falten datos del broker (apalancamiento, margin call, stop-out, símbolos de la cuenta), `check-risk` avisa y no se simula ningún trade. Esos datos se leen del terminal MT5; nunca se completan de memoria.
+`/trading:risk-profile` muestra y valida `risk_profile.yaml`. Mientras falten datos del broker (apalancamiento, margin call, stop-out, símbolos de la cuenta), `check-risk` avisa. Claude te pregunta cómo quieres completarlos: la especificación de contratos de tu plataforma o broker, valores que tú indiques, o supuestos que declares de forma explícita. El plugin no depende de ninguna plataforma en particular. Nunca se completan de memoria, y todo resultado que dependa de supuestos lo indica.
 
 ### 4. Ver qué hay disponible
 
@@ -143,11 +144,36 @@ Crea `experiments/mi_estrategia/` desde las plantillas y te guía sección por s
 
 El comando valida de nuevo, revisa que los datos cubran hasta el inicio del holdout, repasa contigo los chequeos previos de `research.md` y entrena los menús de modelos con walk-forward. Reporta diagnósticos de modelo y de señal (rank IC con inferencia HAC). Las corridas idénticas se reutilizan desde `run_log/`; `--rerun` las entrena de nuevo. Lo interpreta el agente `results-analyst`: primero manda la línea base lineal, y si su intervalo HAC incluye el cero, subir por la escalera de modelos no está justificado todavía.
 
-La fase 1 no simula la estrategia: no hay Sharpe, drawdown ni costos todavía. Si la corrida se detiene con `LookAheadError`, una feature lee el futuro y hay que hacerla causal; el chequeo nunca se salta.
+`run` mide diagnósticos de modelo y de señal; no simula una estrategia, y para eso está `backtest` (paso siguiente). Si la corrida se detiene con `LookAheadError`, una feature lee el futuro y hay que hacerla causal; el chequeo nunca se salta.
 
-### 11. Revisar sesgos y mantener el holdout sellado
+### 11. Simular una estrategia de reglas
+
+Si el experimento incluye un `strategy.py` con `signals(bars)` (la posición deseada tras cada cierre: +1, -1 o 0), `backtest` lo simula sobre las ventanas de validación:
+
+```
+/trading:backtest experiments/mi_estrategia
+```
+
+Requisitos: `costs.slippage_bps` en `setup.yaml` (con `estimated_half_spread`, el medio spread estimado) y, en `risk_profile.yaml`, las especificaciones de contrato del símbolo en `account.symbols` (tamaño de contrato, lote mínimo, paso de lote, lote máximo). Si faltan, Claude te las pide; nunca las supone. El informe trae retorno neto por fold, trades, costos, barrido de costos y costo de equilibrio, la misma señal con timing aleatorio, mantener con la misma exposición, el Deflated Sharpe con los trials acumulados del workspace y cada criterio de rentabilidad. Los backtests idénticos se reutilizan; cualquier cambio en `strategy.py` es un trial nuevo.
+
+### 12. Revisar sesgos y mantener el holdout sellado
 
 Antes de aceptar una conclusión, y después de cualquier cambio de setup, pide una revisión al agente `bias-reviewer` (look-ahead, fuga de datos, sobreajuste, datos sucios, costos mal aplicados). El holdout se evalúa **una sola vez**, con el pipeline congelado y solo cuando tú lo pidas: mirarlo antes lo gasta.
+
+### Descubrir estrategias automáticamente
+
+Si no quieres diseñar tú el experimento, pídele a Claude que descubra una estrategia (por ejemplo: «encuentra una estrategia rentable de day trading en BTCUSDT con volumen»). El skill `strategy-discovery` se activa y sigue este flujo:
+
+1. Toma el activo que indiques; si no indicas ninguno, elige uno entre los declarados en el workspace o propone uno de un mercado implementado. Si faltan datos, los descarga de una fuente gratuita implementada (hoy, Binance USD-M). Los archivos de otros proveedores gratuitos (Dukascopy, HistData, TrueFX, Tickstory, ForexSB, exportaciones de tu plataforma) los descargas tú y entran por `generic_csv`, siempre que el mercado esté implementado.
+2. Lee las estrategias que ya evaluaste (`experiments/*/strategy.md`) para no repetirlas.
+3. Plantea una estrategia con hipótesis económica, usando volumen para medir la confianza de los movimientos e indicadores técnicos (medias móviles, osciladores, VWAP, bandas, velas). La referencia es Murphy: `skills/strategy-discovery/references/murphy.md`.
+4. Crea `experiments/<nombre_descriptivo>/` con `strategy.md` (descripción y, al final, conclusiones), `strategy.py` (las reglas), `test_strategy.py` y el experimento completo (`setup.yaml`, `training/`, `features.py`, `research.md`).
+5. Valida (`check-experiment`, `check-risk`, pruebas de las reglas), corre el backtest compartido (`/trading:backtest`) y revisa sesgos con `bias-reviewer`. Antes del backtest te pide las especificaciones de contrato del símbolo (tamaño de contrato, lote mínimo, paso de lote, lote máximo): nunca las supone.
+6. Si la estrategia no es rentable, documenta por qué y plantea otra distinta. Se detiene en la primera rentable o al agotar el presupuesto (8 estrategias por corrida, ajustable).
+
+«Rentable» significa, en las ventanas de validación y nunca en el holdout: retorno neto positivo tras costos, al menos 100 trades, positiva en al menos el 60% de los folds, supervivencia a costos 2x, Deflated Sharpe de al menos 0,95 con **todas** las estrategias probadas contadas como trials (también las de corridas anteriores sobre el mismo activo y período), drawdown dentro de tu escalera de riesgo y mejor que el 95% de los sorteos de la misma señal con timing aleatorio y las mismas salidas. Puede terminar con «no se encontró ninguna»; eso también se documenta. El holdout solo se evalúa una vez, y solo si tú lo pides.
+
+Todas las estrategias se simulan con el mismo arnés del motor (`trading-engine backtest`), así que los resultados son comparables, y los trials se acumulan solos: cada backtest registrado en cualquier experimento del workspace sobre el mismo símbolo y un período que se solape cuenta para el Deflated Sharpe, incluidos los descartados.
 
 ### Atajos útiles
 
@@ -169,11 +195,12 @@ Antes de aceptar una conclusión, y después de cualquier cambio de setup, pide 
 | `/trading:check-experiment <carpeta>` | Valida un experimento y muestra el plan de folds |
 | `/trading:trials <carpeta>` | Contabilidad de búsqueda: trials, fits y Deflated Sharpe |
 | `/trading:run <carpeta> [--label N] [--config N] [--rerun]` | Entrena los menús walk-forward y reporta diagnósticos |
+| `/trading:backtest <carpeta> [--rerun] [--draws N]` | Backtest de `strategy.py` en las ventanas de validación, con costos, perfil de riesgo, líneas base y Deflated Sharpe |
 | `/trading:risk-profile [ruta]` | Muestra y valida el perfil de riesgo personal |
 | `/trading:ml4t <problema>` | Resuelve un problema partiendo del código de referencia del libro |
 | `/trading:compare [ids]` | Comparar corridas o experimentos (**pendiente**) |
 
-Los mismos pasos están disponibles en la terminal como `trading-engine <subcomando>`: `sources`, `markets`, `assets`, `fetch`, `check-data`, `check-experiment`, `run`, `check-risk`, `record`.
+Los mismos pasos están disponibles en la terminal como `trading-engine <subcomando>`: `sources`, `markets`, `assets`, `fetch`, `check-data`, `check-experiment`, `run`, `backtest`, `check-risk`, `record`.
 
 ## Skills y agentes
 
@@ -182,6 +209,7 @@ Los skills son conocimiento que Claude carga cuando hace falta:
 | Skill | Para qué sirve |
 |---|---|
 | `quantitative-trading` | Base de conocimiento del libro (capítulos, patrones, glosario) |
+| `strategy-discovery` | Descubre estrategias rentables con volumen e indicadores técnicos: las propone, implementa, prueba con backtest y repite con presupuesto fijo |
 | `experiment-design` | Cómo se arma y se valida un experimento |
 | `data-schema` | Esquema normalizado de trades y quotes, unidades de volumen, reglas de validación |
 | `add-source` | Cómo agregar un adaptador de datos |
@@ -238,6 +266,7 @@ trading-plugin/
     ├── trading_engine/data/     ingesta, validación, almacenamiento, grabador
     ├── trading_engine/experiment.py  carga y validación de experimentos
     ├── trading_engine/runner.py      runner de investigación (barras, features, labels, folds, diagnósticos)
+    ├── trading_engine/backtest/      simulador de barras, métricas, líneas base y backtest de estrategias de reglas
     └── tests/
 ```
 
@@ -259,6 +288,9 @@ trading-lab/
     ├── training/<label>.yaml    menú de modelos por label; cada entrada es un trial
     ├── features.py              una función por familia de features
     ├── research.md              mapa de estrategia, preregistro, log de decisiones
+    ├── strategy.md              (strategy-discovery) descripción de la estrategia y conclusiones
+    ├── strategy.py              (strategy-discovery) `signals(bars)`: la posición deseada tras cada cierre
+    ├── test_strategy.py         (strategy-discovery) pruebas de las reglas
     └── run_log/                 cada corrida, incluidas las fallidas (registry.db + predictions/)
 ```
 
@@ -278,7 +310,7 @@ Un experimento replica un caso de estudio del repositorio del libro (`case_studi
 - Cada label tiene un menú de modelos con una línea base lineal obligatoria. `check-experiment` imprime el plan de folds y el número de trials que se usa para el Deflated Sharpe.
 - `research.md` contiene la hipótesis, el mecanismo económico, el preregistro y los criterios de éxito y de abandono; el motor rechaza el experimento mientras estén vacíos.
 
-`/trading:new-experiment <strategy_id>` crea uno desde `templates/experiment/` y te guía. `trading-engine run <carpeta>` entrena los menús de modelos con walk-forward y reporta diagnósticos de modelo y de señal (rank IC con inferencia HAC de `ml4t-diagnostic`); el holdout sellado nunca se lee.
+`/trading:new-experiment <strategy_id>` crea uno desde `templates/experiment/` y te guía. `trading-engine run <carpeta>` entrena los menús de modelos con walk-forward y reporta diagnósticos de modelo y de señal (rank IC con inferencia HAC de `ml4t-diagnostic`). `trading-engine backtest <carpeta>` simula el `strategy.py` del experimento sobre las mismas ventanas de validación. Ninguno de los dos lee el holdout sellado.
 
 ## Instalación manual
 
@@ -314,11 +346,10 @@ Para cargar Claude Code con el plugin en desarrollo, usa `claude --plugin-dir /r
 La tolerancia al riesgo es personal, así que las reglas viven en el `risk_profile.yaml` del workspace (plantilla en `templates/workspace/`), están descritas en el skill `risk-management` y se validan con `trading-engine check-risk` o `/trading:risk-profile`:
 
 - Sizing fraccional fijo: como máximo 1% del capital en riesgo por trade, 3% entre todos los trades abiertos, y una posición de como máximo 25% del capital.
-- Filtro de estado con RSI: sin compras con RSI > 70, sin ventas con RSI < 30.
 - Kill switch: pausa de 2 horas tras 3 trades perdedores consecutivos en todo el portafolio, más una escalera de drawdown gradual (5/10/15/20/30%).
-- Stop-loss, take-profit, trailing stop, break-even y cierres parciales configurables, calibrados antes de evaluar.
+- Stop-loss, take-profit, trailing stop, break-even y cierres parciales configurables, calibrados antes de evaluar. `backtest` simula hoy el stop y el take-profit; si activas trailing, break-even o cierres parciales, se niega a correr hasta que existan.
 - Relación beneficio/riesgo entre 1,5 y 3; toda distancia en múltiplos de ATR, nunca en unidades de precio.
-- Cuenta simulada: Exness Standard Cent, 10.000 USC (100 USD), MT5. Las condiciones del broker se confirman desde el terminal.
+- Cuenta simulada de 10.000 USC (100 USD), independiente de cualquier broker o plataforma. Las condiciones del broker las aporta el usuario.
 - Las señales se investigan con volumen real, que es lo que muestra la convicción de un movimiento. El volumen de ticks solo se usa si ninguna fuente puede entregar volumen real y tú lo autorizas.
 
 Donde una regla personal y el libro difieren, gana el libro; el skill registra cada decisión y su fuente.
@@ -350,4 +381,5 @@ Lee `skills/add-source` y `skills/market-profiles`. Regla: una fuente o un merca
 - Con solo trades (sin quotes) el spread no es observable. Los resultados con esa aproximación deben indicarlo.
 - El funding de los perpetuos no está modelado: `check-experiment` lo advierte, y los resultados deben decir que lo excluyen.
 - Las barras de ticks, de volumen y de dólares, y la ejecución `next_quote`, aún no existen: solo hay barras de tiempo.
-- La fase 1 del runner no simula la estrategia: no hay Sharpe, drawdown ni costos todavía.
+- El take-profit se llena cuando el precio toca el objetivo (no se modela la posición en la cola de la orden límite), lo que favorece el resultado; `backtest` lo advierte en cada informe.
+- `run` (fase 1) mide diagnósticos de modelo y de señal, sin simular estrategia. `backtest` simula reglas (`strategy.py`) y no simula trailing stop, break-even ni cierres parciales (se niega a correr si el perfil de riesgo los activa), ni más de un símbolo por experimento. Resuelve el orden de stop y objetivo dentro de una barra asumiendo el peor caso (stop primero).

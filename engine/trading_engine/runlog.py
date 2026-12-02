@@ -48,7 +48,40 @@ CREATE TABLE IF NOT EXISTS folds (
     metrics_json TEXT NOT NULL,
     PRIMARY KEY (run_id, fold)
 );
+CREATE TABLE IF NOT EXISTS backtests (
+    run_id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    strategy_id TEXT NOT NULL,
+    setup_version TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    period_start TEXT NOT NULL,
+    period_end TEXT NOT NULL,
+    status TEXT NOT NULL,
+    error TEXT,
+    sharpe_native REAL,
+    identity_json TEXT NOT NULL,
+    result_json TEXT
+);
 """
+
+
+def backtest_trials(experiments_root: Path, symbol: str, start: str, end: str) -> list[dict]:
+    """Every backtest, failed ones included, of every experiment in the workspace on `symbol` over a
+    period that overlaps [start, end). They are all trials of the same search: the Deflated Sharpe
+    must count them even when the strategy that produced them was discarded."""
+    found = []
+    for db_path in sorted(experiments_root.glob("*/run_log/registry.db")):
+        with closing(sqlite3.connect(db_path)) as db:
+            db.row_factory = sqlite3.Row
+            try:
+                rows = db.execute(
+                    "SELECT run_id, strategy_id, sharpe_native FROM backtests WHERE symbol = ? "
+                    "AND period_start < ? AND period_end > ?", (symbol, end, start),
+                ).fetchall()
+            except sqlite3.OperationalError:
+                continue
+        found.extend(dict(r) for r in rows)
+    return found
 
 
 def canonical(obj) -> str:
@@ -80,6 +113,22 @@ class RunLog:
     def folds(self, rid: str) -> list[sqlite3.Row]:
         with closing(self._connect()) as db:
             return db.execute("SELECT * FROM folds WHERE run_id = ? ORDER BY fold", (rid,)).fetchall()
+
+    def get_backtest(self, rid: str) -> sqlite3.Row | None:
+        with closing(self._connect()) as db:
+            return db.execute("SELECT * FROM backtests WHERE run_id = ?", (rid,)).fetchone()
+
+    def record_backtest(self, rid: str, meta: dict, identity: dict, status: str, *, error: str | None = None,
+                        sharpe_native: float | None = None, result: dict | None = None) -> None:
+        with closing(self._connect()) as db, db:
+            db.execute(
+                "INSERT OR REPLACE INTO backtests VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    rid, datetime.now(timezone.utc).isoformat(timespec="seconds"), meta["strategy_id"],
+                    meta["setup_version"], meta["symbol"], meta["period_start"], meta["period_end"], status,
+                    error, sharpe_native, canonical(identity), canonical(result) if result is not None else None,
+                ),
+            )
 
     def count(self, strategy_id: str) -> dict[str, int]:
         with closing(self._connect()) as db:

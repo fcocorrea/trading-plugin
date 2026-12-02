@@ -38,16 +38,17 @@ def module_digest(exp_dir: Path) -> str:
     return hashlib.sha256(module_path(exp_dir).read_bytes()).hexdigest()
 
 
-def load_module(exp_dir: Path) -> ModuleType:
-    path = module_path(exp_dir)
+def load_module(exp_dir: Path, filename: str = FEATURES_FILE) -> ModuleType:
+    """Import one of the experiment's own Python files (features.py by default)."""
+    path = exp_dir / filename
     if not path.is_file():
-        raise TradingError(f"missing {path}: define one function per feature family declared in setup.yaml")
-    spec = importlib.util.spec_from_file_location(f"experiment_features_{abs(hash(str(path)))}", path)
+        raise TradingError(f"missing {path}: see the experiment-design skill for what {filename} must define")
+    spec = importlib.util.spec_from_file_location(f"experiment_{path.stem}_{abs(hash(str(path)))}", path)
     module = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(module)
     except Exception as e:  # noqa: BLE001 - user code: report any failure as a validation error
-        raise TradingError(f"{FEATURES_FILE} failed to import: {type(e).__name__}: {e}") from e
+        raise TradingError(f"{filename} failed to import: {type(e).__name__}: {e}") from e
     return module
 
 

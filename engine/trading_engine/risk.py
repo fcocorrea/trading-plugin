@@ -21,6 +21,7 @@ PROFILE_FILE = "risk_profile.yaml"
 VOLATILITY_MEASURES = ("atr",)
 LADDER_ACTIONS = ("watch", "reduce_risk_50", "stop_new", "unwind", "terminate")
 REINSTATEMENTS = ("pause_elapsed",)
+LABEL_FIELDS = ("broker", "type", "platform")
 ACCOUNT_SPECS = ("leverage", "margin_call_level_pct", "stop_out_level_pct")
 SYMBOL_SPECS = ("contract_size", "min_lot", "lot_step", "max_lot", "swap_long", "swap_short")
 
@@ -83,9 +84,11 @@ def _enabled(node: dict, where: str) -> bool:
 
 
 def _check_account(account: dict, warnings: list[str]) -> float:
-    for key in ("broker", "type", "platform", "currency"):
-        if not isinstance(account.get(key), str) or not account[key]:
-            raise TradingError(f"account.{key} is required")
+    if not isinstance(account.get("currency"), str) or not account["currency"]:
+        raise TradingError("account.currency is required")
+    for key in LABEL_FIELDS:
+        if account.get(key) is not None and not isinstance(account[key], str):
+            raise TradingError(f"account.{key} must be text")
     per_usd = _number(account, "usc_per_usd", "account") if account["currency"] == "USC" else 1.0
     balance = _number(account, "initial_balance", "account")
     pending = [k for k in ACCOUNT_SPECS if account.get(k) is None]
@@ -114,7 +117,8 @@ def _check_account(account: dict, warnings: list[str]) -> float:
     if pending:
         warnings.append(
             "broker conditions not confirmed yet (needed before simulating trades): " + ", ".join(pending)
-            + ". Read them in MT5: Market Watch > Specification, and the account page."
+            + ". Ask the user how to fill them (their platform's contract specification, their broker, "
+            "or values they declare as assumptions); never from memory."
         )
     return balance / per_usd
 
@@ -130,15 +134,6 @@ def _check_limits(limits: dict) -> tuple[float, float, float]:
     rr_max = _number(rr, "max", "limits.reward_risk")
     if rr_min > rr_max:
         raise TradingError("limits.reward_risk: min must not exceed max")
-
-    rsi = _mapping(limits, "rsi_filter", "limits")
-    period = rsi.get("period")
-    if not isinstance(period, int) or period < 2:
-        raise TradingError("limits.rsi_filter.period must be an integer >= 2")
-    low = _number(rsi, "no_sell_below", "limits.rsi_filter", high=100.0)
-    high = _number(rsi, "no_buy_above", "limits.rsi_filter", high=100.0)
-    if not low < high:
-        raise TradingError("limits.rsi_filter: no_sell_below must be lower than no_buy_above")
     return max_risk, rr_min, rr_max
 
 

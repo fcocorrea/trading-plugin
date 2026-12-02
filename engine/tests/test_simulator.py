@@ -1,0 +1,212 @@
+from datetime import datetime, timedelta
+
+import numpy as np
+import polars as pl
+import pytest
+
+from trading_engine.backtest.simulator import (
+    Bars, ContractSpec, Costs, LadderLevel, SimConfig, barrier_fill, position_quantity, simulate,
+)
+
+HOUR_US = 3_600_000_000
+FREE = Costs(0.0, 0.0, 0.0)
+FINE_LOTS = ContractSpec(contract_size=1.0, min_lot=0.001, lot_step=0.001, max_lot=1_000_000.0)
+
+
+def cfg(**overrides) -> SimConfig:
+    base = dict(initial_equity=1000.0, risk_per_trade=0.01, max_position=1.0, stop_atr=2.0, take_profit_atr=3.0,
+                spec=FINE_LOTS, costs=FREE, leverage=None, loss_streak=0, pause_us=0, ladder=())
+    return SimConfig(**{**base, **overrides})
+
+
+def bars(opens, highs, lows, closes, side, atr=1.0) -> Bars:
+    n = len(opens)
+    return Bars(
+        ts_us=(np.arange(n) + 1) * HOUR_US,
+        open=np.array(opens, float), high=np.array(highs, float), low=np.array(lows, float),
+        close=np.array(closes, float), atr=np.full(n, float(atr)), side=np.array(side, dtype=np.int8),
+    )
+
+
+def flat(n=6, price=100.0):
+    return [price] * n
+
+
+def test_long_take_profit_hand_computed():
+    # Decision at bar 0 -> entry at the open of bar 1 (100). ATR 1: stop 98, target 103.
+    # Risk 1% of 1000 = 10 over a 2.0 stop distance -> 5 units. Bar 2 reaches 103.5 -> target at 103.
+    b = bars(opens=flat(), highs=[100, 101, 103.5, 100, 100, 100], lows=[100, 99.5, 100, 100, 100, 100],
+             closes=flat(), side=[1, 1, 0, 0, 0, 0])
+    r = simulate(b, 0, 6, cfg())
+    (t,) = r.trades
+    assert (t.side, t.qty, t.entry_price, t.exit_price, t.reason) == (1, 5.0, 100.0, 103.0, "take_profit")
+    assert t.net == pytest.approx(15.0)
+    assert r.equity[-1] == pytest.approx(1015.0)
+
+
+def test_stop_settles_first_when_both_barriers_are_touched_in_one_bar():
+    b = bars(opens=flat(), highs=[100, 104, 100, 100, 100, 100], lows=[100, 97, 100, 100, 100, 100],
+             closes=flat(), side=[1, 0, 0, 0, 0, 0])
+    (t,) = simulate(b, 0, 6, cfg()).trades
+    assert (t.reason, t.exit_price) == ("stop_loss", 98.0)
+    assert t.net == pytest.approx(-10.0)
+
+
+def test_gap_through_the_stop_fills_at_the_open():
+    b = bars(opens=[100, 100, 97, 100, 100, 100], highs=[100, 100, 97, 100, 100, 100],
+             lows=[100, 99.5, 96, 100, 100, 100], closes=flat(), side=[1, 1, 0, 0, 0, 0])
+    (t,) = simulate(b, 0, 6, cfg()).trades
+    assert (t.reason, t.exit_price) == ("stop_loss", 97.0)
+    assert t.net == pytest.approx(-15.0)
+
+
+def test_short_mirrors_the_long():
+    b = bars(opens=flat(), highs=[100, 100.5, 100, 100, 100, 100], lows=[100, 99.5, 96.5, 100, 100, 100],
+             closes=flat(), side=[-1, -1, 0, 0, 0, 0])
+    (t,) = simulate(b, 0, 6, cfg()).trades
+    assert (t.side, t.reason, t.exit_price) == (-1, "take_profit", 97.0)
+    assert t.net == pytest.approx(15.0)
+
+
+def test_costs_are_charged_on_every_fill():
+    b = bars(opens=flat(), highs=[100, 101, 103.5, 100, 100, 100], lows=[100, 99.5, 100, 100, 100, 100],
+             closes=flat(), side=[1, 1, 0, 0, 0, 0])
+    costs = Costs(fee_maker_bps=2.0, fee_taker_bps=10.0, slippage_bps=5.0)
+    (t,) = simulate(b, 0, 6, cfg(costs=costs)).trades
+    entry = 100.0 * 1.0005
+    target = entry + 3.0
+    assert t.entry_price == pytest.approx(entry)
+    assert t.exit_price == pytest.approx(target)
+    entry_fee = t.qty * entry * 0.0010
+    exit_fee = t.qty * target * 0.0002
+    assert t.fees == pytest.approx(entry_fee + exit_fee)
+    assert t.net == pytest.approx(t.qty * (target - entry) - entry_fee - exit_fee)
+
+
+def test_size_below_the_minimum_lot_is_skipped_not_rounded_up():
+    b = bars(opens=flat(), highs=flat(), lows=flat(), closes=flat(), side=[1, 0, 0, 0, 0, 0])
+    big_lot = ContractSpec(contract_size=1.0, min_lot=10.0, lot_step=1.0, max_lot=100.0)
+    r = simulate(b, 0, 6, cfg(spec=big_lot))
+    assert r.trades == [] and r.skipped_min_lot == 1
+    assert np.all(r.equity == 1000.0)
+
+
+def test_quantity_is_rounded_down_to_the_lot_step_and_capped_by_concentration():
+    spec = ContractSpec(contract_size=1.0, min_lot=0.1, lot_step=0.1, max_lot=100.0)
+    assert position_quantity(1000.0, 100.0, 98.0, 0.01, cfg(spec=spec)) == pytest.approx(5.0)
+    assert position_quantity(1000.0, 100.0, 98.7, 0.01, cfg(spec=spec)) == pytest.approx(7.6)
+    capped = cfg(spec=spec, max_position=0.25)
+    assert position_quantity(1000.0, 100.0, 98.0, 0.01, capped) == pytest.approx(2.5)
+
+
+def test_open_position_closes_at_the_window_end():
+    b = bars(opens=flat(), highs=flat(), lows=flat(), closes=[100, 100, 100, 100, 100, 101], side=[1] * 6)
+    (t,) = simulate(b, 0, 6, cfg()).trades
+    assert (t.reason, t.exit_price, t.exit_bar) == ("window_end", 101.0, 5)
+
+
+def test_signal_change_exits_at_the_next_open():
+    b = bars(opens=[100, 100, 100, 102, 102, 102], highs=[100, 100, 100, 102, 102, 102],
+             lows=[100, 100, 100, 102, 102, 102], closes=[100, 100, 100, 102, 102, 102], side=[1, 1, 0, 0, 0, 0])
+    (t,) = simulate(b, 0, 6, cfg()).trades
+    assert (t.reason, t.exit_bar, t.exit_price) == ("signal", 3, 102.0)
+
+
+def test_decisions_before_the_window_are_not_used():
+    b = bars(opens=flat(), highs=flat(), lows=flat(), closes=flat(), side=[1, 1, 1, 0, 0, 0])
+    assert simulate(b, 3, 6, cfg()).trades == []
+
+
+def losing_series():
+    # Three consecutive long signals; each entry is stopped out in the next bar.
+    opens = [100] * 10
+    highs = [100] * 10
+    lows = [100, 97, 100, 97, 100, 97, 100, 97, 100, 100]
+    return bars(opens, highs, lows, [100] * 10, side=[1, 0, 1, 0, 1, 0, 1, 0, 0, 0])
+
+
+def test_losing_streak_pauses_new_entries_for_clock_time():
+    r = simulate(losing_series(), 0, 10, cfg(loss_streak=1, pause_us=2 * HOUR_US))
+    assert [t.entry_bar for t in r.trades] == [1, 5]
+    free = simulate(losing_series(), 0, 10, cfg())
+    assert len(free.trades) == 4
+
+
+def test_drawdown_ladder_halts_after_the_terminate_level():
+    ladder = (LadderLevel(0.005, "terminate"),)
+    r = simulate(losing_series(), 0, 10, cfg(ladder=ladder))
+    assert len(r.trades) == 1 and r.halted == "terminate"
+
+
+def test_drawdown_ladder_halves_the_risk_after_the_reduce_level():
+    ladder = (LadderLevel(0.005, "reduce_risk_50"),)
+    r = simulate(losing_series(), 0, 10, cfg(ladder=ladder, risk_per_trade=0.01))
+    first, second = r.trades[0], r.trades[1]
+    assert second.qty < first.qty * 0.6
+
+
+def test_stop_new_while_flat_ends_trading_for_the_window_and_says_so():
+    ladder = (LadderLevel(0.005, "stop_new"),)
+    r = simulate(losing_series(), 0, 10, cfg(ladder=ladder))
+    assert len(r.trades) == 1 and r.halted == "stop_new"
+
+
+def test_non_positive_stop_is_reported_apart_from_the_minimum_lot():
+    b = bars(opens=flat(), highs=flat(), lows=flat(), closes=flat(), side=[1, 0, 0, 0, 0, 0], atr=60.0)
+    r = simulate(b, 0, 6, cfg())
+    assert r.trades == [] and r.skipped_invalid_stop == 1 and r.skipped_min_lot == 0
+
+
+def test_scaled_costs_keep_the_mix_and_match_the_assumed_level():
+    costs = Costs(fee_maker_bps=2.0, fee_taker_bps=10.0, slippage_bps=5.0)
+    assert costs.scaled_to(costs.one_way_bps) == costs
+    doubled = costs.scaled_to(2 * costs.one_way_bps)
+    assert (doubled.fee_maker_bps, doubled.fee_taker_bps, doubled.slippage_bps) == (4.0, 20.0, 10.0)
+    assert Costs(0.0, 0.0, 0.0).scaled_to(7.0) == Costs(7.0, 7.0, 0.0)
+
+
+@pytest.mark.parametrize("side, expected", [
+    (1, (98.0, "stop_loss")), (-1, (102.0, "stop_loss")),
+])
+def test_barrier_fill_stop_first_for_both_sides(side, expected):
+    stop, target = (98.0, 103.0) if side > 0 else (102.0, 97.0)
+    assert barrier_fill(side, 100.0, 104.0, 96.0, stop, target) == expected
+
+
+def test_parity_with_ml4t_backtest_fills_and_costs():
+    from ml4t.backtest import BacktestConfig, DataFeed, Engine, ExecutionMode, Strategy
+    from ml4t.backtest.config import ShareType
+
+    t0 = datetime(2024, 1, 1)
+    opens = [100.0, 101.0, 102.0, 103.0, 104.0, 105.0, 106.0]
+    highs = [o + 2 for o in opens]
+    lows = [o - 2 for o in opens]
+    closes = [o + 0.5 for o in opens]
+    costs = Costs(fee_maker_bps=10.0, fee_taker_bps=10.0, slippage_bps=5.0)
+    mine = simulate(bars(opens, highs, lows, closes, side=[0, 1, 1, 0, 0, 0, 0], atr=10.0), 0, 7,
+                    cfg(costs=costs, take_profit_atr=10.0, stop_atr=2.0))
+    (trade,) = mine.trades
+
+    prices = pl.DataFrame({
+        "timestamp": [t0 + timedelta(hours=i) for i in range(7)], "symbol": "X", "open": opens, "high": highs,
+        "low": lows, "close": closes, "volume": 1000.0,
+    })
+
+    class Rules(Strategy):
+        def __init__(self):
+            self.calls = 0
+
+        def on_data(self, timestamp, data, context, broker):
+            self.calls += 1
+            if self.calls == 2:
+                broker.submit_order("X", trade.qty)
+            if self.calls == 4:
+                broker.close_position("X")
+
+    config = BacktestConfig(initial_cash=1000.0, execution_mode=ExecutionMode.NEXT_BAR, commission_rate=0.001,
+                            slippage_rate=0.0005, share_type=ShareType.FRACTIONAL, calendar="crypto")
+    result = Engine(feed=DataFeed(prices_df=prices), strategy=Rules(), config=config).run()
+    buy, sell = result.fills
+    assert buy.price == pytest.approx(trade.entry_price)
+    assert sell.price == pytest.approx(trade.exit_price)
+    assert float(result["final_value"]) - 1000.0 == pytest.approx(trade.net)

@@ -34,6 +34,9 @@ Labels follow execution: with `next_bar_open`, `fwd_ret_h(t) = open[t + cadence 
 - If a stop and a target are both touched within the same bar, assume the worst case for the position. Document the rule in the run.
 - Adding a stop rule where none existed is a mechanic change: it bumps `setup_version`.
 
+## Backtest harness
+`trading-engine backtest` applies this model to a rule-based `strategy.py` (`engine/trading_engine/backtest/`). Market orders (entries, signal exits, stops) pay the taker fee and adverse slippage; a take-profit is a resting limit order and pays the maker fee without slippage. A gap through a stop fills at the open. Size is fixed fractional from the stop distance, rounded down to the lot step, capped by the concentration limit, and skipped below the minimum lot. The cost sweep rescales maker fee, taker fee and slippage to a given one-way cost keeping their mix, so the level equal to the assumed cost reproduces the backtest; the break-even cost is found by bisection. The simulator is bar-level: with only OHLC the order of a stop and a target inside one bar is unknown, so the stop settles first, and a take-profit is filled whenever the price touches the target (queue position is not modeled, which favors the result). ATR counts only bars with trades. With the drawdown ladder at `stop_new` and no open position the drawdown cannot recover, so trading ends for that window and the report says `halted`.
+
 ## Out of scope in v1
 - Perpetual funding, liquidations and mark price. The engine raises an error if a run needs them, and `check-experiment` warns that results exclude funding (`costs.funding_modeled: false`). The book's perpetual-funding case study (`case_studies/`, see `ml4t-code-scout`) is the reference for implementing it.
 - Market impact on the book: the model assumes execution at the reference price, which is optimistic for large orders. Ch18 (square-root impact, Almgren-Chriss) is the reference for implementing it.

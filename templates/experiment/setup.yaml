@@ -41,7 +41,8 @@ constraints: {}                     # hard limits beyond the personal risk profi
 costs:                              # always on: a result without costs is not a result
   fee_maker_bps: CHANGE_ME
   fee_taker_bps: CHANGE_ME
-  slippage_model: CHANGE_ME         # quoted_half_spread (needs quotes) | estimated_half_spread | fixed_bps (+ slippage_bps)
+  slippage_model: CHANGE_ME         # quoted_half_spread (needs quotes) | estimated_half_spread | fixed_bps
+  slippage_bps: CHANGE_ME           # bps per fill; with estimated_half_spread, the estimated half spread (0 with quoted_half_spread). The backtest needs it
   sensitivity_bps: [0, 1, 2, 5, 10, 20, 50]   # cost sweep for break-even analysis (ch16, ch18)
   funding_modeled: false            # markets with settlement events: say whether results include them
 

@@ -35,7 +35,7 @@ def test_template_matches_personal_rules_and_book(profile_path):
     assert limits["max_total_risk_pct"] == 3.0
     assert limits["max_position_pct"] == 25.0
     assert (limits["reward_risk"]["min"], limits["reward_risk"]["max"]) == (1.5, 3.0)
-    assert (limits["rsi_filter"]["no_buy_above"], limits["rsi_filter"]["no_sell_below"]) == (70, 30)
+    assert "rsi_filter" not in limits
     assert profile.kill_switch["consecutive_losses"]["losses"] == 3
     assert profile.pause == timedelta(hours=2)
     assert [lvl["drawdown_pct"] for lvl in profile.kill_switch["drawdown_ladder"]] == [5, 10, 15, 20, 30]
@@ -49,6 +49,22 @@ def test_unconfirmed_broker_conditions_warn(profile_path):
     assert profile.account["symbols"] == {}, "the template must not declare any symbol"
     assert any("account.symbols is empty" in w for w in profile.warnings)
     assert any("leverage" in w for w in profile.warnings)
+
+
+def test_account_does_not_depend_on_a_broker_or_platform(profile_path):
+    account = load_risk_profile().account
+    assert not any(account.get(k) for k in ("broker", "type", "platform"))
+    _edit(profile_path, "account", "platform", "ctrader")
+    assert load_risk_profile().account["platform"] == "ctrader"
+    _edit(profile_path, "account", "platform", 5)
+    with pytest.raises(TradingError, match="account.platform must be text"):
+        load_risk_profile()
+
+
+def test_pending_conditions_tell_the_agent_to_ask_the_user(profile_path):
+    warning = next(w for w in load_risk_profile().warnings if "broker conditions" in w)
+    assert "Ask the user" in warning
+    assert "MT5" not in warning
 
 
 def test_symbol_without_confirmed_specs_warns(profile_path):
@@ -72,7 +88,6 @@ def test_confirmed_broker_conditions_clear_the_warning(profile_path):
     (("trade_management", "take_profit", "atr_multiple", 2.5), "outside the personal range"),
     (("trade_management", "take_profit", "atr_multiple", 7.0), "outside the personal range"),
     (("trade_management", "stop_loss", "atr_multiple", 0), "out of range"),
-    (("limits", "rsi_filter", "no_sell_below", 80), "lower than no_buy_above"),
     (("kill_switch", "consecutive_losses", "pause", "two hours"), "invalid duration"),
     (("kill_switch", "consecutive_losses", "reinstatement", None), "reinstatement"),
     (("kill_switch", "drawdown_ladder", [{"drawdown_pct": 10, "action": "watch"}]), "stops new positions"),
@@ -122,4 +137,5 @@ def test_cli_check_risk(profile_path, capsys):
     assert "total open risk <= 3.0%" in out
     assert "reward/risk 1.50 (allowed 1.5-3.0)" in out
     assert "pause 2h after 3 consecutive losing trades" in out
+    assert "RSI" not in out
     assert "warning: broker conditions not confirmed yet" in out
