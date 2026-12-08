@@ -82,7 +82,7 @@ def resolve(symbol: str, requires=()) -> Resolved:
     """Resolve asset -> market -> source and check that the source meets the requirements."""
     assets = load_assets()
     if symbol not in assets:
-        raise CatalogError(f"asset {symbol} is not declared; add it to the workspace catalog/assets.yaml (/trading:add-asset)")
+        raise CatalogError(f"asset {symbol} is not declared; add it to the workspace catalog/assets.yaml (/trading/add-asset)")
     asset = assets[symbol]
     streams = asset.get("streams", [])
 

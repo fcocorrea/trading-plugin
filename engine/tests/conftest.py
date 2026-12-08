@@ -10,7 +10,7 @@ def isolated_env(tmp_path, monkeypatch):
     """Each test sees only the plugin catalog and an empty workspace, independent of the user's environment."""
     workspace = tmp_path / "workspace"
     workspace.mkdir()
-    monkeypatch.setenv("CLAUDE_PLUGIN_ROOT", str(PLUGIN_ROOT))
+    monkeypatch.setenv("TRADING_PLUGIN_ROOT", str(PLUGIN_ROOT))
     monkeypatch.setenv("TRADING_LAB_HOME", str(workspace))
     return workspace
 

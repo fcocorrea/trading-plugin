@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from trading_engine.cli import main
 
 
@@ -14,6 +16,12 @@ def test_check_data_without_data(binance_asset, capsys):
 def test_assets_command_without_assets(capsys):
     assert main(["assets"]) == 0
     assert "no assets declared" in capsys.readouterr().out
+
+
+def test_root_command_prints_the_plugin_root(isolated_env, capsys):
+    assert main(["root"]) == 0
+    printed = capsys.readouterr().out.strip()
+    assert (Path(printed) / "engine" / "pyproject.toml").is_file()
 
 
 def test_record_requires_symbols(capsys):

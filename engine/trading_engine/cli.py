@@ -1,4 +1,4 @@
-"""Engine CLI. The Claude Code commands (commands/*.md) call these functions through bin/trading-engine."""
+"""Engine CLI. The OpenCode commands (.opencode/commands/trading/*.md) call these functions through bin/trading-engine."""
 from __future__ import annotations
 
 import argparse
@@ -58,7 +58,7 @@ def cmd_markets(_args) -> int:
 def cmd_assets(_args) -> int:
     assets = catalog.load_assets()
     if not assets:
-        print("no assets declared: add them to the workspace catalog/assets.yaml (/trading:add-asset)")
+        print("no assets declared: add them to the workspace catalog/assets.yaml (/trading/add-asset)")
         return 0
     print(f"{'symbol':<12}{'market':<18}{'source':<20}streams")
     for sym, cfg in assets.items():
@@ -245,6 +245,14 @@ def cmd_record(args) -> int:
     return 0
 
 
+def cmd_root(args) -> int:
+    """Prints the plugin root, so commands can reach templates/ and catalog/ in any shell."""
+    from .core.paths import plugin_root
+
+    print(plugin_root())
+    return 0
+
+
 def cmd_pending(args) -> int:
     print(f"pending: '{args.name}' is not implemented yet ({PENDING[args.name]}).", file=sys.stderr)
     return 2
@@ -258,6 +266,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("sources", help="data sources and capabilities").set_defaults(func=cmd_sources)
     sub.add_parser("markets", help="market profiles").set_defaults(func=cmd_markets)
     sub.add_parser("assets", help="catalog assets").set_defaults(func=cmd_assets)
+    sub.add_parser("root", help="absolute path of the plugin (templates, catalog, engine)").set_defaults(func=cmd_root)
 
     f = sub.add_parser("fetch", help="download and validate data (both dates inclusive)")
     f.add_argument("symbol")

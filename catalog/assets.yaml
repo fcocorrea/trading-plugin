@@ -1,5 +1,5 @@
 # The plugin declares no assets. Declare them in the WORKSPACE catalog/assets.yaml
-# (or with /trading:add-asset), one entry per symbol:
+# (or with /trading/add-asset), one entry per symbol:
 #
 #   <SYMBOL>:
 #     market: <market id from markets.yaml>

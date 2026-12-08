@@ -65,3 +65,18 @@ def test_second_run_uses_cache_and_leaves_no_part_files(workspace):
     summary = ingest(SYMBOL, D1, D1)
     assert summary["cached"] == ["2025-01-01"]
     assert not list(store.data_dir(SOURCE, MARKET, SYMBOL, "trades").glob("*.part"))
+
+
+def test_torn_manifest_line_does_not_hide_the_stored_days(workspace):
+    _write_day(D1, [f"{_ms(D1)},100,1"])
+    _write_day(D2, [f"{_ms(D2)},100,1"])
+    ingest(SYMBOL, D1, D1)
+    manifest = store.manifest_path(SOURCE, MARKET, SYMBOL, "trades")
+    with manifest.open("a", encoding="utf-8") as f:
+        f.write('{"day": "2025-01-02", "rows": 1\n')  # a crash in the middle of an append
+
+    summary = ingest(SYMBOL, D1, D2)
+
+    assert summary["cached"] == ["2025-01-01"]
+    assert [d["day"] for d in summary["ok"]] == ["2025-01-02"]
+    assert store.manifest_days(manifest) == {"2025-01-01", "2025-01-02"}

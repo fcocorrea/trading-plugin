@@ -3,5 +3,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 .DS_Store
-data/
+# Workspace data, if this repository is ever used as one. Root-only on purpose:
+# a bare `data/` also matched engine/trading_engine/data/ and kept that package out of git.
+/data/
 *.parquet

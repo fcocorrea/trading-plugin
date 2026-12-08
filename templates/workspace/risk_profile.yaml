@@ -1,4 +1,4 @@
-# Personal risk profile. Copy to the root of your workspace (next to CLAUDE.md) and adapt it.
+# Personal risk profile. Copy to the root of your workspace (next to AGENTS.md) and adapt it.
 # Risk tolerance is personal: these are YOUR rules, and every simulation applies them.
 # Where a personal rule and Machine Learning for Trading (ch17, ch19) differ, the book wins;
 # the skills/risk-management skill records each decision and its source.
@@ -19,7 +19,7 @@ account:
   currency: USC                     # US cents
   usc_per_usd: 100
   initial_balance: 10000            # USC = 100 USD
-  # Confirm with your platform or broker; null = not confirmed yet. Claude asks you how to fill them.
+  # Confirm with your platform or broker; null = not confirmed yet. The agent asks you how to fill them.
   leverage: null                    # e.g. 200 for 1:200
   margin_call_level_pct: null
   stop_out_level_pct: null

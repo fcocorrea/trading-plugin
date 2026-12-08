@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Engine launcher. Claude Code puts bin/ on the Bash tool's PATH while the plugin is enabled.
-# Interpreter: $TRADING_PYTHON if set; otherwise the venv that /trading:setup creates in engine/.venv.
+# Engine launcher. The OpenCode plugin puts bin/ on the shell PATH while the plugin is enabled.
+# Interpreter: $TRADING_PYTHON if set; otherwise the venv that /trading/setup creates in engine/.venv.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,11 +15,11 @@ if [ -z "$py" ]; then
   done
 fi
 if [ -z "$py" ]; then
-  echo "trading-engine: no interpreter found. Run /trading:setup or set TRADING_PYTHON." >&2
+  echo "trading-engine: no interpreter found. Run /trading/setup or set TRADING_PYTHON." >&2
   exit 127
 fi
 
-export CLAUDE_PLUGIN_ROOT="$root"
+export TRADING_PLUGIN_ROOT="$root"
 export PYTHONPATH="$root/engine${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONUTF8=1
 exec "$py" -m trading_engine "$@"

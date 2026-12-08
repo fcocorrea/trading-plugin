@@ -1,4 +1,6 @@
-# Keep LF everywhere: the launchers and the hook are bash scripts and break with CRLF.
+# Keep LF everywhere: the launchers are bash scripts and break with CRLF.
 * text=auto eol=lf
+# The Windows shims are batch files: cmd.exe is fragile with LF-only files.
+*.cmd text eol=crlf
 *.parquet binary
 *.zip binary
