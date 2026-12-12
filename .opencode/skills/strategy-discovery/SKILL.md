@@ -31,6 +31,31 @@ Costs weigh more as the cadence shortens. With trades only the spread is estimat
 
 Volume measures the conviction behind a move: a breakout on heavy volume and the same breakout on thin volume are different signals. Every strategy uses volume explicitly (confirmation, divergence, climax, VWAP, buy/sell flow from `buy_volume` and `sell_volume`). The volume rules are in `references/murphy.md`. If the experiment runs on `volume_ticks`, say so in the strategy document and in every result.
 
+## Features: progressions, not levels
+
+The independent variables (the X axis) are where the pattern lives. On a time series a snapshot of one bar says little about what the market is doing; its trajectory over a window does. Every proposed strategy builds its signal on temporal dynamics, not on isolated absolute thresholds.
+
+- **Progression over a static level.** Do not ground the edge in a level read on the current bar alone (RSI at 32, price at a support line, volume above the average of one bar). Describe the behavior through a window: RSI falling from 54 to 24 over 5 bars, price losing a support after four lower highs, volume expanding for three bars while price stalls.
+- **Recommended dynamic families** (all causal, all columns of `features.py` with role `signal`):
+  - *Deltas and cumulative changes.* $\Delta X_t = X_t - X_{t-k}$ in points or percent, cumulative return, and the cumulative rise or fall over the last N bars.
+  - *Slope, velocity and acceleration.* First and second differences of the indicator or of price, or the slope of a rolling linear regression over the window: the same delta at a different speed is a different context.
+  - *Sequence and regime structure.* Count of consecutive up or down bars, higher or lower highs and lows, compression or expansion of volatility or of the bar range, and where the current bar sits inside its recent range.
+- **Windows and no look-ahead.** Every progression uses only data available at the close of the decision bar, which the engine enforces (`LookAheadError`). Declare the lookback length and the time unit next to the feature, both in `features.py` and in `strategy.md`: `rsi_delta_5` is `rsi[t] - rsi[t-5]` on 1h bars, and the name says it. A window that ends before the decision bar is only acceptable if the strategy delays the entry accordingly; never shift a window to steal the extra bar.
+- **Justify the context.** For each feature, state why the progression carries more information than the static level it replaces and which regime change it captures. A dynamic feature nobody can justify is just an extra degree of freedom.
+
+Same indicator, same idea, different X axis:
+
+```text
+bad   RSI(14) < 32
+      a level on one bar, no path
+
+good  RSI(14)[t] - RSI(14)[t-5] <= -20 and RSI(14)[t] < 35
+      the RSI lost at least 20 points over the 5 bars up to the close,
+      and the fall ended near the low band
+```
+
+The first fires whenever the level is reached, whatever the route; the second asks for the direction and the speed of the move that produced it, which is the actual momentum event.
+
 ## Do not repeat strategies
 
 Before proposing anything, read every `experiments/*/strategy.md` of the workspace: the header, the description and the conclusions.
@@ -40,7 +65,7 @@ Before proposing anything, read every `experiments/*/strategy.md` of the workspa
 
 ## Loop
 
-1. **Propose.** One hypothesis with an economic mechanism: who is on the other side and why the edge should exist. Draw indicator ideas from `references/murphy.md` (trend, moving averages, oscillators, volume, candles, patterns). Combine at most a few; every extra rule is a degree of freedom.
+1. **Propose.** One hypothesis with an economic mechanism: who is on the other side and why the edge should exist. Draw indicator ideas from `references/murphy.md` (trend, moving averages, oscillators, volume, candles, patterns). Combine at most a few; every extra rule is a degree of freedom. The X axis is built from the progressions of the section above, never from a level on a single bar: for each feature say over which window and time unit it is measured and why it carries more context than the static level it replaces.
 2. **Find the reference.** Per the workspace rules, find the book's implementation for labels, walk-forward, backtest, costs and risk with the `ml4t-code-scout` agent, and cite the permalinks in `research.md`.
 3. **Create the folder** `experiments/<descriptive_name>/` in the workspace. The name says what the strategy does, in `snake_case` (for example `vwap_pullback_volume_confirmation_1h`). It must not exist.
    ```
@@ -52,7 +77,7 @@ Before proposing anything, read every `experiments/*/strategy.md` of the workspa
    └── run_log/            written by the engine
    ```
 4. **Write `strategy.md` before any code** (template below).
-5. **Make it an experiment.** Express the indicators as causal feature families in `features.py` (role `signal`), fill `setup.yaml`, `training/` (linear baseline) and `research.md`. `trading-engine check-experiment` must pass. `trading-engine run` then gives the signal diagnostics (rank IC with HAC) of the indicators before any strategy outcome is looked at.
+5. **Make it an experiment.** Express the indicators as causal feature families in `features.py` (role `signal`), using the dynamic transformations above: deltas, cumulative changes, slopes, accelerations and sequence or regime counts over an explicit lookback. Fill `setup.yaml`, `training/` (linear baseline) and `research.md`. `trading-engine check-experiment` must pass. `trading-engine run` then gives the signal diagnostics (rank IC with HAC) of the indicators before any strategy outcome is looked at.
 6. **Implement the rules** in `strategy.py`: `signals(bars)` receives the bars of the symbol (same columns as a feature family) and returns a DataFrame with the same number of rows and an integer column `side`: +1 long, -1 short, 0 flat, the position wanted after the close of each bar.
    - Causal, like a feature family: the backtest recomputes the signal on truncated histories and refuses one that reads the future (`LookAheadError`).
    - Only values allowed by `mapping.position_state_space` (`long_only`, `short_only`, `long_short`).
@@ -102,6 +127,9 @@ trials: <configs counted for the Deflated Sharpe, this strategy only>
 
 ## Description
 What it does, in plain words: the market behavior, the indicators and why.
+
+## Features (the X axis)
+Each feature, its lookback window, its time unit, and why the progression it encodes carries more context than the static level it replaces.
 
 ## Rules
 Entry, exit, filters, how volume confirms, parameters and their pre-registered values.
