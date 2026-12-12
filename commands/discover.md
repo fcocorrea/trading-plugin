@@ -1,0 +1,17 @@
+---
+description: Discover a profitable trading strategy end to end - propose it, implement it, test it and backtest it inside a versioned setup, repeating within a fixed budget
+argument-hint: [SYMBOL] [style] [cadence] [budget]
+allowed-tools: Bash(trading-engine:*), Bash(ml4t-ref status), Bash(ml4t-ref path), Bash(ml4t-ref url:*)
+---
+Arguments: $ARGUMENTS
+
+Follow the `strategy-discovery` skill end to end. The arguments are preferences, not requirements: whatever is missing (asset, style, cadence, budget), choose or propose as the skill says and state the choice and why.
+
+1. Resolve the workspace with `trading-engine root`; work inside it. Read `risk_profile.yaml` and every `experiments/*/strategy.md` before proposing anything, so no strategy is repeated.
+2. Take the asset from the arguments; otherwise pick one already declared (`trading-engine assets`), else propose one on an `implemented` market and declare it with `/trading:add-asset`. Check the stored data with `trading-engine check-data <SYMBOL>` and fetch only what is missing from a free implemented source, one day first.
+3. For each strategy, follow the skill's loop: hypothesis with an economic mechanism, `strategy.md` written before any code, the reference implementation of the book cited in `research.md`, the full experiment (`setup.yaml`, `training/`, `features.py`), causal features built on progressions with an explicit lookback, the rules in `strategy.py`, their tests, then `trading-engine check-experiment`, `check-risk` and `trading-engine backtest`. Use `/trading:new-experiment` and `/trading:backtest` for those steps instead of duplicating them.
+4. Ask the user for the contract specification of the symbol (contract size, minimum lot, lot step, maximum lot, leverage if used) when the risk profile lacks it. Never assume it or fill it from memory.
+5. Judge only with the skill's profitability criteria on the validation windows, cut the number of trials honestly and have `bias-reviewer` review the candidate and `results-analyst` interpret the numbers before calling anything profitable.
+6. Repeat with a different strategy while the result is not profitable and the budget is not spent (8 strategies unless the user sets another number), then report the outcome as is, including "no profitable strategy found".
+
+Never read the sealed holdout. Offer it once, only if the user asks and the pipeline is frozen.

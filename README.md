@@ -210,7 +210,14 @@ Antes de aceptar una conclusión, y después de cualquier cambio de setup, pide 
 
 ### Descubrir estrategias automáticamente
 
-Si no quieres diseñar tú el experimento, pídele a tu agente que descubra una estrategia (por ejemplo: «encuentra una estrategia rentable de day trading en BTCUSDT con volumen»). El skill `strategy-discovery` se activa y sigue este flujo:
+Si no quieres diseñar tú el experimento, pídele a tu agente que descubra una estrategia (por ejemplo: «encuentra una estrategia rentable de day trading en BTCUSDT con volumen») o invoca el comando:
+
+```
+/trading/discover BTCUSDT "day trading" 1h 8    # OpenCode
+/trading:discover BTCUSDT "day trading" 1h 8    # Claude Code
+```
+
+Todos los argumentos son opcionales: lo que falte lo elige o lo propone el agente y lo justifica. El comando carga el skill `strategy-discovery`, que sigue este flujo:
 
 1. Toma el activo que indiques; si no indicas ninguno, elige uno entre los declarados en el workspace o propone uno de un mercado implementado. Si faltan datos, los descarga de una fuente gratuita implementada (hoy, Binance USD-M). Los archivos de otros proveedores gratuitos (Dukascopy, HistData, TrueFX, Tickstory, ForexSB, exportaciones de tu plataforma) los descargas tú y entran por `generic_csv`, siempre que el mercado esté implementado.
 2. Lee las estrategias que ya evaluaste (`experiments/*/strategy.md`) para no repetirlas.
@@ -241,6 +248,7 @@ La misma lista en los dos arneses; solo cambia el separador.
 | `/trading:fetch <SYMBOL> <inicio> <fin> [trades\|quotes]` | `/trading/fetch ...` | Descarga, valida y guarda datos de un rango |
 | `/trading:check-data <SYMBOL> [trades\|quotes]` | `/trading/check-data ...` | Resume cobertura, días faltantes y advertencias |
 | `/trading:record <símbolos>` | `/trading/record ...` | Explica cómo iniciar el grabador de bookTicker en vivo |
+| `/trading:discover [SÍMBOLO] [estilo] [cadencia] [presupuesto]` | `/trading/discover ...` | Descubre una estrategia con el skill `strategy-discovery`: propone, implementa, prueba y backtestea en bucle |
 | `/trading:new-experiment <strategy_id> [SÍMBOLOS] [cadencia]` | `/trading/new-experiment ...` | Crea un experimento desde las plantillas |
 | `/trading:check-experiment <carpeta>` | `/trading/check-experiment ...` | Valida un experimento y muestra el plan de folds |
 | `/trading:trials <carpeta>` | `/trading/trials ...` | Contabilidad de búsqueda: trials, fits y Deflated Sharpe |
