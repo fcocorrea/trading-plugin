@@ -56,6 +56,40 @@ good  RSI(14)[t] - RSI(14)[t-5] <= -20 and RSI(14)[t] < 35
 
 The first fires whenever the level is reached, whatever the route; the second asks for the direction and the speed of the move that produced it, which is the actual momentum event.
 
+## Models
+
+The learner is part of the experiment: the same X with a different model is a different trial. The menu for each label lives in `training/<label>.yaml` and is governed by `experiment-design`. This section says what to reach for and when, starting from what the engine can fit today.
+
+Implemented estimators (accepted keys of `estimator` in `training/<label>.yaml`):
+
+| Label | Estimators |
+|---|---|
+| `return` | `ols`, `ridge`, `lasso`, `elastic_net`, `lightgbm` |
+| `direction` | `logistic`, `lightgbm_classifier` |
+
+The linear family is mandatory and comes first: it is the baseline every other model has to beat on rank IC. Climb only if the baseline's IC is credibly above zero, and count every menu entry as a trial.
+
+Families and when each one fits:
+
+| Family | Models | When it fits | Watch out |
+|---|---|---|---|
+| Tabular, linear | OLS, ridge, lasso, elastic net, logistic | Few features, tens of thousands of rows or fewer, interpretable baseline and coefficient signs | Misses interactions and nonlinearities; scaling is fitted inside the training window only |
+| Gradient boosting, tabular | LightGBM, XGBoost, CatBoost, HistGradientBoosting, ExtraTrees, RandomForest | Nonlinear interactions between indicators and regimes, heterogeneous features, hundreds of thousands of rows | Eats trials fast; overfits small samples; tune on training windows only, shallow trees, early stopping per fold |
+| Sequence and time series | 1D CNN/TCN, LSTM/GRU, PatchTST, Temporal Fusion Transformer, N-BEATS/N-HiTS | The order inside the window is the edge and hand-built deltas lose it; long windows with repeating microstructure | Needs far more data and compute; the purge still equals the horizon; fixed seeds; the tabular baseline must be beaten first |
+| Reinforcement learning | PPO, SAC, DQN/Double DQN, A2C | The decision is a policy over a path: sizing, exits, when to skip, costs inside the reward | Hardest to validate: reward hacking, sim-to-real gap; one policy is one trial, judged on the same folds |
+| Small sample and uncertainty | Gaussian process, SVR, kNN, calibrated classifiers | Very few rows, smooth response, prediction intervals wanted | Weak with many features; slow inference |
+| Ensembles | Stacking or blending of the above, seed averaging | Stability is worth more than a peak | Report the ensemble as one trial; never pick the best of many blends |
+
+Rules for every model, implemented or proposed:
+
+- It trains walk-forward inside the fold plan. Scaling, feature selection and early stopping are fitted on the training window only.
+- It is judged first by the label's metric (rank IC with HAC for `return`, AUC and accuracy for `direction`) and only then, through `strategy.py`, by the strategy metrics.
+- It never sees the holdout. One configuration is one trial for the Deflated Sharpe.
+- Deterministic seeds and pinned versions, recorded in `research.md`. A library upgrade that changes the run id is a new experiment version.
+- Deep learning and reinforcement learning are not in the engine yet. Adding one means a new estimator in `engine/trading_engine/models.py`, its tests and a new setup version; say that it is an extension and never report results from a model that was not run.
+
+Order of escalation: linear, then gradient boosting on tabular features, then a sequence model if the window ordering still carries signal, and reinforcement learning only for policy problems the supervised models cannot express.
+
 ## Do not repeat strategies
 
 Before proposing anything, read every `experiments/*/strategy.md` of the workspace: the header, the description and the conclusions.
@@ -77,7 +111,7 @@ Before proposing anything, read every `experiments/*/strategy.md` of the workspa
    └── run_log/            written by the engine
    ```
 4. **Write `strategy.md` before any code** (template below).
-5. **Make it an experiment.** Express the indicators as causal feature families in `features.py` (role `signal`), using the dynamic transformations above: deltas, cumulative changes, slopes, accelerations and sequence or regime counts over an explicit lookback. Fill `setup.yaml`, `training/` (linear baseline) and `research.md`. `trading-engine check-experiment` must pass. `trading-engine run` then gives the signal diagnostics (rank IC with HAC) of the indicators before any strategy outcome is looked at.
+5. **Make it an experiment.** Express the indicators as causal feature families in `features.py` (role `signal`), using the dynamic transformations above: deltas, cumulative changes, slopes, accelerations and sequence or regime counts over an explicit lookback. Pick the model menu with the `Models` section, starting from the linear baseline. Fill `setup.yaml`, `training/` and `research.md`. `trading-engine check-experiment` must pass. `trading-engine run` then gives the signal diagnostics (rank IC with HAC) of the indicators before any strategy outcome is looked at.
 6. **Implement the rules** in `strategy.py`: `signals(bars)` receives the bars of the symbol (same columns as a feature family) and returns a DataFrame with the same number of rows and an integer column `side`: +1 long, -1 short, 0 flat, the position wanted after the close of each bar.
    - Causal, like a feature family: the backtest recomputes the signal on truncated histories and refuses one that reads the future (`LookAheadError`).
    - Only values allowed by `mapping.position_state_space` (`long_only`, `short_only`, `long_short`).
