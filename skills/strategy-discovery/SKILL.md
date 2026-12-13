@@ -56,6 +56,34 @@ good  RSI(14)[t] - RSI(14)[t-5] <= -20 and RSI(14)[t] < 35
 
 The first fires whenever the level is reached, whatever the route; the second asks for the direction and the speed of the move that produced it, which is the actual momentum event.
 
+## Hardening the signal: five equations
+
+Quantitative funds do not have better traders; they have better filters, better sizing and better
+accounting for uncertainty. These five tools are how that is built. None of them creates an edge:
+they filter a signal that already has an economic hypothesis, size it, classify the regime, stress
+it and update it. Applied to noise they only make the noise look sophisticated. Formulas, causal
+implementations and pitfalls: `references/quant-methods.md`.
+
+```text
+Kalman   x̂_t = x̂_{t-1} + K_t (z_t − x̂_{t-1})        denoised latent state and gap to price
+GARCH    σ²_{t+1} = ω + α r²_t + β σ²_t              one-step volatility forecast
+HMM      a_ij = P(S_t = j | S_{t-1} = i)             filtered regime probabilities
+MC       E[R] ≈ (1/N) Σ R_i                           distribution of outcomes, not the mean
+Bayes    P(A|B) = P(B|A) P(A) / P(B)                 sequential probability that the edge is real
+```
+
+| Tool | In this plugin | Hard rule |
+|---|---|---|
+| Kalman filter | `features.py` family (`kalman_gap`, `kalman_slope`) | Parameters from training; filtered state only, never the RTS smoother |
+| GARCH(1,1) | `features.py` state family; sizing and stop context | Fit on training, filter forward; a volatility forecast is not directional |
+| HMM | `features.py` state family; regime gating | Training-fit, filtered probabilities only; align states across folds |
+| Monte Carlo | Backtest baselines plus a block bootstrap of trades | Resample blocks, not i.i.d.; report percentiles and ruin probability |
+| Bayesian | Prior and updating rule in `research.md`; threshold in `strategy.py` | Pre-register the prior; never condition on validation |
+
+The order matters: signal and economic mechanism first, these tools second. Every parameter is
+estimated inside the training window, every state is filtered (never smoothed), every configuration
+is a trial for the Deflated Sharpe, and the sealed holdout is not read.
+
 ## Models
 
 The learner is part of the experiment: the same X with a different model is a different trial. The menu for each label lives in `training/<label>.yaml` and is governed by `experiment-design`. This section says what to reach for and when, starting from what the engine can fit today.
