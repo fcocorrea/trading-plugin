@@ -2,11 +2,14 @@ from datetime import date, datetime, timedelta, timezone
 
 import polars as pl
 import pytest
+from polars.testing import assert_frame_equal
 
 from helpers import FEATURES_LOOKAHEAD, runlog_rows, write_assets, write_experiment, write_market
-from trading_engine.bars import time_bars
+from trading_engine import catalog
+from trading_engine.bars import build_bars, time_bars
 from trading_engine.cli import main
-from trading_engine.core.errors import DataValidationError
+from trading_engine.core.errors import DataValidationError, UnimplementedError
+from trading_engine.data.load import load_bars, load_trades
 from trading_engine.experiment import Label
 from trading_engine.featureset import LookAheadError
 from trading_engine.labels import add_labels
@@ -124,6 +127,25 @@ def test_tick_volume_bars_count_ticks_and_leave_notional_null():
     assert bars["quote_volume"].null_count() == bars.height
     assert bars["vwap"].null_count() == bars.height
     assert bars["close"].to_list() == [101.0, 101.0, 103.0]
+
+
+@pytest.mark.parametrize("cadence", [timedelta(hours=1), timedelta(hours=4), timedelta(days=1)])
+def test_load_bars_by_day_equals_bars_of_all_trades(market, cadence):
+    res = catalog.resolve("TESTA", requires=["trades", "volume"])
+    start, end = date(2024, 1, 3), date(2024, 1, 20)
+    trades, entries = load_trades(res, start, end)
+    bars, day_entries, n_trades = load_bars(res, start, end, "time", cadence)
+    assert_frame_equal(bars, build_bars(trades, "TESTA", "time", cadence), rtol=1e-12, atol=0)
+    assert day_entries == entries
+    assert n_trades == trades.height
+
+
+def test_load_bars_refuses_what_it_cannot_build_by_day(market):
+    res = catalog.resolve("TESTA", requires=["trades", "volume"])
+    with pytest.raises(UnimplementedError):
+        load_bars(res, DATA_START, date(2024, 1, 5), "volume", timedelta(hours=1))
+    with pytest.raises(UnimplementedError):
+        load_bars(res, DATA_START, date(2024, 1, 5), "time", timedelta(hours=7))
 
 
 def test_label_enters_at_next_open_and_exits_after_horizon():

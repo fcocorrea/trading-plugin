@@ -21,18 +21,12 @@ def _every(cadence: timedelta) -> str:
     return f"{int(cadence.total_seconds() // 60)}m"
 
 
-def time_bars(trades: pl.DataFrame, symbol: str, cadence: timedelta) -> pl.DataFrame:
-    """Time bars on a complete grid. A bar without trades keeps the previous close as its
-    open/high/low/close and has zero volume, so every decision time exists.
-
-    With tick volume (no notional), `volume` counts ticks, and `quote_volume` and `vwap` are null:
-    a feature that needs them yields nulls and its rows are dropped, never a made-up value."""
-    if trades.is_empty():
-        raise DataValidationError(f"{symbol}: no trades to build bars")
-    has_notional = trades["quote_volume"].null_count() < trades.height
+def aggregate_time_bars(trades: pl.DataFrame, cadence: timedelta) -> pl.DataFrame:
+    """Bars that have trades, stamped with their close time. No grid filling: the result is additive
+    across trade chunks that do not split a bar (a day, for any cadence that divides 24 hours)."""
     every = _every(cadence)
     side = pl.col("aggressor_side")
-    bars = (
+    return (
         trades.lazy()
         .with_columns(pl.from_epoch("ts_exchange_us", time_unit="us").dt.replace_time_zone("UTC").alias("t"))
         .sort("t")
@@ -51,6 +45,23 @@ def time_bars(trades: pl.DataFrame, symbol: str, cadence: timedelta) -> pl.DataF
         .rename({"t": "ts"})
         .collect()
     )
+
+
+def time_bars(trades: pl.DataFrame, symbol: str, cadence: timedelta) -> pl.DataFrame:
+    """Time bars on a complete grid. A bar without trades keeps the previous close as its
+    open/high/low/close and has zero volume, so every decision time exists.
+
+    With tick volume (no notional), `volume` counts ticks, and `quote_volume` and `vwap` are null:
+    a feature that needs them yields nulls and its rows are dropped, never a made-up value."""
+    if trades.is_empty():
+        raise DataValidationError(f"{symbol}: no trades to build bars")
+    has_notional = trades["quote_volume"].null_count() < trades.height
+    return complete_time_bars(aggregate_time_bars(trades, cadence), symbol, cadence, has_notional)
+
+
+def complete_time_bars(bars: pl.DataFrame, symbol: str, cadence: timedelta, has_notional: bool) -> pl.DataFrame:
+    """Fill the grid of aggregated bars and derive the vwap."""
+    every = _every(cadence)
     grid = pl.DataFrame({
         "ts": pl.datetime_range(bars["ts"].min(), bars["ts"].max(), interval=every, eager=True, time_zone="UTC"),
     })

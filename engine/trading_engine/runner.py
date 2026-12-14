@@ -17,9 +17,8 @@ import polars as pl
 import yaml
 
 from . import __version__, catalog, diagnostics, featureset, models
-from .bars import build_bars
 from .core.errors import TradingError
-from .data.load import load_trades
+from .data.load import load_bars
 from .experiment import Experiment, Fold, Label, load_experiment
 from .labels import add_labels
 from .runlog import RunLog, run_id
@@ -59,8 +58,7 @@ def _build_panel(exp: Experiment, module, progress: Callable[[str], None]) -> tu
     parts, fingerprint = [], {}
     for symbol in universe["symbols"]:
         res = catalog.resolve(str(symbol), requires=universe["requires"])
-        trades, days = load_trades(res, start, end)
-        bars = build_bars(trades, res.symbol, decision["bar_type"], exp.cadence)
+        bars, days, n_trades = load_bars(res, start, end, decision["bar_type"], exp.cadence)
         for family in families:
             featureset.check_causality(module, family, bars)
         feats = featureset.compute_features(module, families, bars)
@@ -70,7 +68,7 @@ def _build_panel(exp: Experiment, module, progress: Callable[[str], None]) -> tu
         ))
         digest = hashlib.sha256("".join(d["raw_sha256"] for d in days).encode()).hexdigest()
         fingerprint[res.symbol] = {"days": len(days), "first": days[0]["day"], "last": days[-1]["day"], "sha256": digest}
-        progress(f"{res.symbol}: {trades.height} trades -> {bars.height} bars, {feats.width} features")
+        progress(f"{res.symbol}: {n_trades} trades -> {bars.height} bars, {feats.width} features")
     panel = pl.concat(parts).filter(pl.col("ts") < end).sort("ts", "symbol")
     feature_cols = [c for c in panel.columns if featureset.SEPARATOR in c]
     return panel, feature_cols, fingerprint

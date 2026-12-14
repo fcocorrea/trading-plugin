@@ -20,9 +20,8 @@ import numpy as np
 import polars as pl
 
 from .. import __version__, catalog, featureset
-from ..bars import build_bars
 from ..core.errors import TradingError, UnimplementedError
-from ..data.load import load_trades
+from ..data.load import load_bars
 from ..experiment import Experiment, load_experiment
 from ..risk import RiskProfile, load_risk_profile
 from ..runlog import RunLog, backtest_trials, run_id
@@ -251,8 +250,7 @@ def run_backtest(path: str | Path, *, rerun: bool = False, draws: int = DEFAULT_
 
     res = catalog.resolve(symbol, requires=universe["requires"])
     progress(f"loading data [{exp.data_start:%Y-%m-%d}, {exp.holdout[0]:%Y-%m-%d}) - the holdout stays sealed")
-    trades, days = load_trades(res, exp.data_start, exp.holdout[0])
-    bars_df = build_bars(trades, symbol, decision["bar_type"], exp.cadence)
+    bars_df, days, _ = load_bars(res, exp.data_start, exp.holdout[0], decision["bar_type"], exp.cadence)
     side = _side(module, bars_df, allowed)
     _check_causality(module, bars_df, allowed, side)
     ts_us = bars_df["ts"].dt.epoch("us").to_numpy()
