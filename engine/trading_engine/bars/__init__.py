@@ -47,6 +47,42 @@ def aggregate_time_bars(trades: pl.DataFrame, cadence: timedelta) -> pl.DataFram
     )
 
 
+MINUTE = timedelta(minutes=1)
+STORED_BAR_COLUMNS = (
+    "ts", "open", "high", "low", "close", "volume", "quote_volume", "buy_volume", "sell_volume", "n_trades",
+)
+
+
+def minute_bars(trades: pl.DataFrame) -> pl.DataFrame:
+    """One-minute bars with trades, in the form the bar store keeps. `n_trades` is the tick count of the
+    minute, which stays available as a volume proxy where real volume does not exist. Without notional
+    (tick volume) `quote_volume` is null, never a made-up zero."""
+    bars = aggregate_time_bars(trades, MINUTE)
+    if trades["quote_volume"].null_count() == trades.height:
+        bars = bars.with_columns(pl.lit(None, dtype=pl.Float64).alias("quote_volume"))
+    return bars.select(STORED_BAR_COLUMNS)
+
+
+def regroup_bars(minutes: pl.DataFrame, cadence: timedelta) -> pl.DataFrame:
+    """Bars of `cadence` from stored one-minute bars (stamped with their close), as `aggregate_time_bars`
+    would give them from the trades. The cadence must be a whole number of minutes."""
+    if cadence % MINUTE:
+        raise UnimplementedError(f"cadence {cadence} is not a whole number of minutes")
+    return (
+        minutes.lazy()
+        .with_columns((pl.col("ts") - pl.lit(MINUTE)).alias("t"))
+        .sort("t")
+        .group_by_dynamic("t", every=_every(cadence), closed="left", label="right")
+        .agg(
+            pl.col("open").first(), pl.col("high").max(), pl.col("low").min(), pl.col("close").last(),
+            pl.col("volume").sum(), pl.col("quote_volume").sum(),
+            pl.col("buy_volume").sum(), pl.col("sell_volume").sum(), pl.col("n_trades").sum(),
+        )
+        .rename({"t": "ts"})
+        .collect()
+    )
+
+
 def time_bars(trades: pl.DataFrame, symbol: str, cadence: timedelta) -> pl.DataFrame:
     """Time bars on a complete grid. A bar without trades keeps the previous close as its
     open/high/low/close and has zero volume, so every decision time exists.

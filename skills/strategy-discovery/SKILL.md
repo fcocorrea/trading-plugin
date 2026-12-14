@@ -13,6 +13,7 @@ Every rule of the plugin applies: `experiment-design` (versioned setup, sealed h
 **Assets.** The user's, if given. Otherwise choose one: first among the assets already declared in the workspace (`trading-engine assets`), else propose one on a market that is `implemented` (today `crypto_perp_usdt`) and declare it with `/trading:add-asset`. Say what you chose and why.
 
 **Data.** Check what is stored (`trading-engine check-data <SYMBOL>`). If data is missing, download it from a free source the engine implements (today Binance USD-M `aggTrades`, which has real volume) with `trading-engine fetch`, one day first, then the range.
+- To explore or to cover long periods cheaply, fetch with `--stream bars_1m`: it stores one-minute bars (with their tick count) instead of the trades, a few KB per day, and the experiments read it at any cadence that is a whole number of minutes.
 - Other free providers (Dukascopy, HistData, TrueFX, Tickstory, ForexSB, a platform export) deliver files that the user downloads. They enter through `generic_csv` (format in the `add-source` skill) and only on a market that is `implemented`. If the market is not, say so; never bypass the check.
 - Their forex volume is usually a tick count. Real volume is the rule; tick volume (`volume_ticks`) is used only if no source gives real volume and the user authorizes it (`data-schema`).
 - Never use paid sources without the user's authorization.

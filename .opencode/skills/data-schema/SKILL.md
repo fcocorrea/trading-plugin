@@ -25,6 +25,11 @@ Spread = `ask_px − bid_px`. Midprice = `(bid_px + ask_px) / 2`.
 
 Each day is written to a `.part` file and renamed after the manifest entry is recorded: a Parquet file at its final path is always complete and validated.
 
+## Bar store (`fetch --stream bars_1m`)
+Instead of the trades, a source can be stored as one-minute bars: `ts` (close, UTC), `open, high, low, close, volume, quote_volume, buy_volume, sell_volume, n_trades`. The day goes through the same validation as a day of trades before it is aggregated, so a bad day is still rejected. The manifest keeps the hash of the downloaded file, the number of trades, and the first and last trade id (the continuity check across days uses the previous day's last id). The loader builds bars of any cadence that is a whole number of minutes from it, with the same values as from the trades. Where a day exists as trades the loader uses them; otherwise it uses the bars.
+
+`n_trades` is the tick count of the bar, kept for every source. It is the number of rows the source reports, which is not always the number of fills: Binance `aggTrades` merges the fills of one order at one price into a row, so its tick count is lower than the count of individual trades. It does not replace real volume: where the source declares real volume, `volume` stays the traded quantity and `n_trades` is an extra column (activity, a feature). Where a source has no real volume and the user accepts the tick proxy (next section), `volume` is the tick count.
+
 ## What is not volume
 The number of ticks, the number of quote updates, or the "volume" of OTC forex feeds. They measure activity, not traded quantity: they carry no size, give no notional, and shift with the feed's update rate. If a source reports it that way, declare `volume_unit: none`; it does not meet the requirement.
 

@@ -68,7 +68,7 @@ def cmd_assets(_args) -> int:
 
 
 def cmd_fetch(args) -> int:
-    summary = ingest(args.symbol, _date(args.start), _date(args.end), stream=args.stream)
+    summary = ingest(args.symbol, _date(args.start), _date(args.end), stream=args.stream, keep_raw=args.keep_raw)
     print(f"{args.symbol} {args.stream}: ok={len(summary['ok'])} "
           f"cached={len(summary['cached'])} failed={len(summary['failed'])}")
     for d in summary["ok"]:
@@ -93,7 +93,9 @@ def cmd_check_data(args) -> int:
     rows = sum(e["rows"] for e in by_day.values())
     expected = [d.isoformat() for d in days_between(_date(days[0]), _date(days[-1]))]
     missing = [d for d in expected if d not in by_day]
-    print(f"{args.symbol} {args.stream}: {days[0]} .. {days[-1]} | days={len(days)} rows={rows}")
+    ticks = sum(e.get("trades", 0) for e in by_day.values())
+    ticks_note = f" ticks={ticks}" if args.stream == "bars_1m" else ""
+    print(f"{args.symbol} {args.stream}: {days[0]} .. {days[-1]} | days={len(days)} rows={rows}{ticks_note}")
     if missing:
         print(f"missing days: {len(missing)} (first: {missing[:5]})")
     warned = [d for d in days if by_day[d].get("warnings")]
@@ -272,12 +274,14 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("symbol")
     f.add_argument("--start", required=True)
     f.add_argument("--end", required=True)
-    f.add_argument("--stream", choices=["trades", "quotes"], default="trades")
+    f.add_argument("--stream", choices=["trades", "quotes", "bars_1m"], default="trades",
+                   help="bars_1m stores one-minute bars (with their tick count) instead of the trades")
+    f.add_argument("--keep-raw", action="store_true", help="with bars_1m, keep the downloaded raw file")
     f.set_defaults(func=cmd_fetch)
 
     c = sub.add_parser("check-data", help="coverage and warnings of stored data")
     c.add_argument("symbol")
-    c.add_argument("--stream", choices=["trades", "quotes"], default="trades")
+    c.add_argument("--stream", choices=["trades", "quotes", "bars_1m"], default="trades")
     c.set_defaults(func=cmd_check_data)
 
     e = sub.add_parser("check-experiment", help="validate an experiment and print its fold plan")
