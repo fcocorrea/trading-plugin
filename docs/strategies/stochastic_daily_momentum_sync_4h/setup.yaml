@@ -1,0 +1,92 @@
+strategy_id: stochastic_daily_momentum_sync_4h
+setup_version: v1
+strategy_map:
+  family: price_based
+  edge_source: flow_predictability
+  pnl_decomposition:
+  - price_pnl
+  - fees
+  - slippage
+  failure_modes:
+  - stochastic saturates near 100 in trends so %K and %D stay nearly equal and the state can stay flat
+  - range crossovers flip repeatedly and pay round trips
+  - daily and 4h smoothed oscillators are highly autocorrelated
+universe:
+  symbols:
+  - LINKUSDT
+  market: crypto_perp_usdt
+  requires:
+  - trades
+  - volume
+  - aggressor_side
+  eligibility_rule: The symbol is tradable at every bar whose validated day is in the manifest and whose
+    bar carried at least one trade. Point in time, no look-ahead.
+decision:
+  cadence: 4h
+  bar_type: time
+  snapshot: bar_close
+  execution_delay: next_bar_open
+mapping:
+  position_state_space: long_short
+  entry_logic: threshold
+  sizing: fixed_fractional
+constraints: {}
+costs:
+  fee_maker_bps: 2.0
+  fee_taker_bps: 5.0
+  slippage_model: estimated_half_spread
+  slippage_bps: 1.0
+  sensitivity_bps:
+  - 0
+  - 1
+  - 2
+  - 5
+  - 10
+  - 20
+  - 50
+  funding_modeled: false
+labels:
+- name: fwd_ret_24h
+  horizon: 24h
+  target: return
+  primary: true
+features:
+  families:
+  - name: daily_stochastic
+    role: state
+    hypothesis: The closed daily slow stochastic location and its %K-%D spread say whether the daily close
+      is still improving inside its 14-day range, a path over two weeks not one close.
+    inputs:
+    - trades
+    lookback: 120
+    lag: 0
+    failure_mode: the oscillator is bounded and saturates in strong trends
+  - name: intraday_stochastic
+    role: signal
+    hypothesis: The 4h slow stochastic alignment above or below 50 with %K above/below %D and the 3-bar
+      volume ratio gives the decision-cadence momentum state.
+    inputs:
+    - trades
+    - volume
+    lookback: 30
+    lag: 0
+    failure_mode: smoothed %K-%D crossings lag and whipsaw in ranges
+metrics:
+  selection: rank_ic
+  report:
+  - rank_ic
+  - ic_ir
+  - net_sharpe
+  - deflated_sharpe
+  - max_drawdown
+  - turnover
+  - break_even_cost_bps
+evaluation:
+  protocol: walk_forward
+  n_splits: 6
+  train_size: 90D
+  val_size: 35D
+  data_start: '2025-10-01'
+  holdout:
+    start: '2026-09-01'
+    end: '2026-12-13'

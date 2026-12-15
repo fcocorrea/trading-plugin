@@ -1,10 +1,10 @@
 # Resultados del descubrimiento de estrategias
 
-Resumen de las 28 estrategias evaluadas hasta el 2026-12-15 con el flujo `/trading:discover` del plugin, sobre BTCUSDT perpetuo (Binance USD-M). Es investigación y simulación, no una recomendación de inversión. **Ninguna estrategia cumplió los criterios de rentabilidad.** Tres quedaron inconclusas con 6 de 7 criterios (20, 23 y 25) y todas fallan el mismo: el Deflated Sharpe.
+Resumen de las 36 estrategias evaluadas hasta el 2026-12-15 con el flujo `/trading:discover` del plugin, sobre BTCUSDT y LINKUSDT perpetuos (Binance USD-M). Es investigación y simulación, no una recomendación de inversión. **Ninguna estrategia cumplió los criterios de rentabilidad.** Tres quedaron inconclusas con 6 de 7 criterios (20, 23 y 25) y todas fallan el mismo: el Deflated Sharpe. La ronda nueva sobre LINKUSDT (29 a 36) no añadió ninguna rentable: la mejor, la 32, quedó en +2,03% neto pero falla tres criterios.
 
-Los experimentos completos (reglas, features, tests, conclusiones y registro de ejecuciones) viven en el workspace local de investigación (`C:\trading-lab\experiments\<nombre>`), no en este repositorio. Este documento recoge sus cifras y conclusiones. La metodología de evaluación y los criterios de rentabilidad están en el [Anexo A](#anexo-a-cómo-se-evaluó).
+Los experimentos completos (reglas, features, tests, conclusiones y registro de ejecuciones) viven en los workspaces locales de investigación: `C:\trading-lab\experiments\<nombre>` para las estrategias 1 a 28 y `C:\Users\franc\OneDrive\Escritorio\Proyectos\Trading\trading-lab\experiments\<nombre>` para las estrategias 29 a 36. No están en este repositorio. Este documento recoge sus cifras y conclusiones. La metodología de evaluación y los criterios de rentabilidad están en el [Anexo A](#anexo-a-cómo-se-evaluó).
 
-## 1. Resultados de las 28 estrategias
+## 1. Resultados de las 36 estrategias
 
 | # | Estrategia | TF | Ventanas | Trades | Neto | Rentabilidad anual | Break-even | Folds + | Aleatorio | DSR | IC (t) | Estado |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -37,20 +37,32 @@ Los experimentos completos (reglas, features, tests, conclusiones y registro de 
 | 27 | `kalman_gap_calm_reversion_1h` | 1h | 30 | 128 | +6,48% | +2,58% | 10,86 bps | 15/30 | 92% | 0,000 | +0,060 (3,08) | rechazada |
 | 28 | `hmm_stress_onset_continuation_1h` | 1h | 30 | 226 | +3,38% | +1,36% | 4,30 bps | 18/30 | 94% | 0,000 | +0,049 (3,46) | rechazada |
 
-- **TF** es la temporalidad de las barras. **Ventanas** son las ventanas de validación de 30 días: 4 son 120 días, 10 son 300 días y 30 son 900 días.
+| 29 | `adx_daily_trend_continuation_4h` | 4h | 6 | 68 | -6,53% | -11,07% | 0 bps | 1/6 | 11% | 0,000 | +0,055 (1,36) | inconclusa |
+| 30 | `aroon_daily_trend_onset_4h` | 4h | 6 | 115 | -4,39% | -7,51% | 0 bps | 3/6 | 20% | 0,000 | +0,159 (2,82) | rechazada |
+| 31 | `obv_range_accumulation_4h` | 4h | 6 | 98 | -1,69% | -2,92% | 1,83 bps | 2/6 | 36% | 0,001 | +0,079 (1,26) | inconclusa |
+| 32 | `stochastic_daily_momentum_sync_4h` | 4h | 6 | 110 | +2,03% | +3,55% | 10,13 bps | 4/6 | 85% | 0,026 | +0,142 (2,94) | inconclusa |
+| 33 | `elder_force_index_trend_4h` | 4h | 6 | 103 | -9,09% | -15,26% | 0 bps | 2/6 | 7% | 0,000 | +0,056 (0,92) | rechazada |
+| 34 | `emv_trend_ease_4h` | 4h | 6 | 106 | -2,25% | -3,88% | 2,41 bps | 2/6 | 39% | 0,000 | +0,074 (1,48) | rechazada |
+| 35 | `psar_daily_trend_volume_4h` | 4h | 6 | 101 | -10,92% | -18,21% | 0 bps | 2/6 | 2% | 0,000 | +0,014 (0,48) | rechazada |
+| 36 | `mfi_daily_flow_regime_4h` | 4h | 6 | 108 | -10,45% | -17,46% | 0 bps | 1/6 | 4% | 0,000 | +0,119 (3,31) | rechazada |
+
+- **TF** es la temporalidad de las barras. **Ventanas** son las ventanas de validación: en las estrategias 1 a 28 son de 30 días (4 son 120 días, 10 son 300 días y 30 son 900 días); en las estrategias 29 a 36 son 6 ventanas de 35 días = 210 días (2026-02-03 a 2026-08-31) sobre LINKUSDT.
 - **Neto** es el retorno neto de costos compuesto sobre todas las ventanas.
-- **Rentabilidad anual** proyecta el neto a un año con `(1 + neto)^(365 / días de validación) - 1`, es decir, repitiendo el mismo ritmo de crecimiento compuesto. Con 4 ventanas (120 días) la proyección multiplica el ruido por más de tres; las de 30 ventanas son las más fiables. Mantiene todos los supuestos de costos y simulación del Anexo A.
+- **Rentabilidad anual** proyecta el neto a un año con `(1 + neto)^(365 / días de validación) - 1`, es decir, repitiendo el mismo ritmo de crecimiento compuesto. Con 4 ventanas (120 días) la proyección multiplica el ruido por más de tres; las de 30 ventanas son las más fiables; en las de 6 ventanas (210 días) la cifra anual también es una extrapolación ruidosa. Mantiene todos los supuestos de costos y simulación del Anexo A.
 - **Break-even** es el costo máximo por lado, en bps, con el que el neto sigue siendo positivo.
 - **Folds +** cuenta las ventanas de validación con retorno estrictamente positivo (las ventanas sin operaciones no cuentan; la 25 y la 27 tienen 2 cada una).
 - **Aleatorio** es el percentil de la estrategia entre 200 sorteos de la misma señal con timing aleatorio.
-- **DSR** es el Deflated Sharpe con los trials registrados en ese momento (en las estrategias 21 a 28 eran 21 a 28 los backtests registrados sobre BTCUSDT).
+- **DSR** es el Deflated Sharpe con los trials registrados en ese momento (en las estrategias 21 a 28 eran 21 a 28 los backtests registrados sobre BTCUSDT). En las estrategias 29 a 36 son 25 a 32 los backtests registrados sobre LINKUSDT (incluye los 24 backtests de las 16 estrategias previas de ese workspace).
 - **IC (t)** es el IC de rangos del ridge de línea base (diagnóstico de señal con intervalo HAC). `n/d` indica que el valor no está recogido en este documento.
+- Las estrategias 29 a 36 usan velas de 4h con una vista de 1d (cerrada o en formación según la regla) sobre LINKUSDT perpetuo; costos maker 2 / taker 5 bps más 1,0 bps de half spread estimado por fill, stop 2 ATR, objetivo 4 ATR y break-even a 2 ATR que cubre costos (perfil de riesgo del 2026-12-14); el funding no se modela y los resultados lo excluyen. El IC (t) de esas filas es el IC de rangos del ridge de línea base sobre `fwd_ret_24h` con período semanal (31 períodos), no el de una feature individual.
+- Las 16 estrategias previas del workspace LINKUSDT (8 de 1h el 2026-12-13 y 8 de 4h el 2026-12-14) están documentadas en `DISCOVERY_RUN_2026-12-13.md` y `DISCOVERY_RUN_2026-12-14.md` de ese workspace y no se duplican en esta tabla.
+
 - En las estrategias 21 a 28 (ronda 4, estrategias nuevas sobre los 3 años completos) el neto de las primeras 20 ventanas y el de las últimas 10 son, respectivamente: 21, -1,17% y -3,57%; 22, +1,45% y +1,72%; 23, +7,78% y +2,00%; 24, +0,01% y -3,77%; 25, +3,79% y +2,81%; 26, -2,42% y -0,83%; 27, +6,19% y +0,28%; 28, +7,33% y -3,68%. Las 30 ventanas son las mismas que usaron las estrategias 17 a 20; las 10 últimas ya las habían visto las rondas 2 y 3.
 - En las estrategias 17 a 20 (re-test de ~3 años con las reglas de 14, 16, 10 y 11) el neto de las primeras 20 ventanas, que ninguna estrategia del workspace había visto, y el de las últimas 10 son, respectivamente: 17, -1,20% y +1,29%; 18, -13,07% y +1,90%; 19, +8,41% y +1,06%; 20, +11,93% y -0,22%.
 
 ## 2. Detalle de las estrategias
 
-Todas operan BTCUSDT perpetuo (Binance USD-M) y salen con stop de 2 ATR y objetivo de 3 ATR, más un tiempo máximo de permanencia propio de cada regla. El identificador `run` permite ubicar cada resultado en el registro del experimento.
+Las estrategias 1 a 28 operan BTCUSDT perpetuo (Binance USD-M) y salen con stop de 2 ATR y objetivo de 3 ATR, más un tiempo máximo de permanencia propio de cada regla; las 29 a 36 operan LINKUSDT perpetuo (Binance USD-M) con stop de 2 ATR, objetivo de 4 ATR y break-even a 2 ATR que cubre costos. El identificador `run` permite ubicar cada resultado en el registro del experimento.
 
 ### 1. `trend_pullback_dry_volume_1h`
 
@@ -248,11 +260,70 @@ Todas operan BTCUSDT perpetuo (Binance USD-M) y salen con stop de 2 ATR y objeti
 - **Descripción:** Cambio de régimen medido con un HMM gaussiano de 2 estados congelado: la probabilidad filtrada de estrés sube a 0,8 o más tras 12 barras con probabilidad de 0,4 o menos, con volumen de al menos 1,5 veces el de las 24 anteriores; continuación en el sentido de la barra de inicio. Es una comprobación de robustez declarada de la 25, no evidencia independiente.
 - **Run:** cbc5b8f7b7f7
 
+
+### 29. `adx_daily_trend_continuation_4h`
+
+- **Activo:** LINKUSDT perpetuo
+- **Temporalidad:** 4h con vista diaria cerrada
+- **Descripción:** ADX/DMI de Wilder: régimen diario con ADX >= 20 y +DI/-DI del mismo signo; en 4h el spread +DI/-DI en el mismo sentido y volumen de 3 barras >= 0,8 veces la media de 24; estado continuo largo/corto.
+- **Run:** c314a5ad7420
+
+### 30. `aroon_daily_trend_onset_4h`
+
+- **Activo:** LINKUSDT perpetuo
+- **Temporalidad:** 4h con vista diaria cerrada
+- **Descripción:** Aroon(25) diario y de 4h: oscilador diario y de 4h del mismo signo (extremo reciente a favor) con volumen de 3 barras >= 0,8 veces la media de 24; continuación en estado.
+- **Run:** 63d2d14708ee
+
+### 31. `obv_range_accumulation_4h`
+
+- **Activo:** LINKUSDT perpetuo
+- **Temporalidad:** 4h con vista diaria cerrada y barra diaria en formación
+- **Descripción:** OBV de 4h: pendiente de 12 barras en el sentido de la tendencia EMA-20 diaria cerrada, rango de 12 barras <= 4 ATR y ritmo de volumen del día en formación >= 0,7 del día anterior a la misma altura; acumulación dentro de rango.
+- **Run:** 58cd80fd43c2
+
+### 32. `stochastic_daily_momentum_sync_4h`
+
+- **Activo:** LINKUSDT perpetuo
+- **Temporalidad:** 4h con vista diaria cerrada
+- **Descripción:** Stochastic lento 14,3/3 en diario cerrado y en 4h: %K > %D en ambos, %K de 4h > 50 y volumen de 3 barras >= 0,8 veces la media de 24; sincronía de impulso.
+- **Run:** f9b8b5d073ca
+
+### 33. `elder_force_index_trend_4h`
+
+- **Activo:** LINKUSDT perpetuo
+- **Temporalidad:** 4h con vista diaria cerrada
+- **Descripción:** Elder Force Index normalizado (EMA-13 de la variación de cierre por volumen): tendencia EMA-20 diaria cerrada, fuerza normalizada > 0 y creciente en 3 barras y volumen de 3 barras >= 0,8 veces la media de 24.
+- **Run:** 437d06cc0fed
+
+### 34. `emv_trend_ease_4h`
+
+- **Activo:** LINKUSDT perpetuo
+- **Temporalidad:** 4h con vista diaria cerrada
+- **Descripción:** Ease of Movement suavizado de 14 barras: tendencia EMA-20 diaria cerrada, EMV > 0 y creciente en 4 barras con volumen de 3 barras <= 1,5 veces la media de 24; movimiento fácil sin clímax.
+- **Run:** da981ff57be1
+
+### 35. `psar_daily_trend_volume_4h`
+
+- **Activo:** LINKUSDT perpetuo
+- **Temporalidad:** 4h con vista diaria cerrada
+- **Descripción:** Parabolic SAR (paso 0,02, máximo 0,2) de 4h: dirección del SAR alineada con la tendencia EMA-20 diaria cerrada y volumen de 3 barras >= 0,8 veces la media de 24.
+- **Run:** 836f9c41a817
+
+### 36. `mfi_daily_flow_regime_4h`
+
+- **Activo:** LINKUSDT perpetuo
+- **Temporalidad:** 4h con vista diaria cerrada
+- **Descripción:** Money Flow Index de 14 períodos en diario cerrado y en 4h: ambos del mismo lado de 50 y MFI de 4h por encima/debajo de su media de 24 barras; régimen de flujo ponderado por volumen.
+- **Run:** 67b5f4bb22a7
+
 ## 3. Conclusiones
 
 ### 3.1 Veredicto
 
 Ninguna de las 28 estrategias cumple los siete criterios de rentabilidad. Tres quedaron **inconclusas** con neto positivo y 6 de 7 criterios (la 20, la 23 y la 25); las tres fallan solo el Deflated Sharpe. La 1 también figura como inconclusa, pero no generó trades suficientes para evaluarse. Las demás con neto positivo fueron rechazadas.
+
+La ronda LINKUSDT 2026-12-15 (estrategias 29 a 36) tampoco añadió ninguna rentable: ninguna cumple los siete criterios. La 32 es la única con neto positivo (+2,03%) y queda **inconclusa**, con 4 de 7 criterios; la 29 y la 31 son inconclusas por muestra (<100 trades) pese a neto negativo; las demás fueron rechazadas.
 
 ### 3.2 Mejores estrategias encontradas
 
@@ -261,6 +332,7 @@ Ninguna de las 28 estrategias cumple los siete criterios de rentabilidad. Tres q
 | 25 | `garch_calm_shock_continuation_1h` | 1h | +6,70% | +2,66% | **inconclusa** | Pasa 6 de 7; solo falla el Deflated Sharpe. 162 trades, 18/30 ventanas positivas (el mínimo), break-even de 8,91 bps (el segundo mayor del workspace), supera al 96% de los sorteos, Sharpe de 0,89 y IC del ridge significativo (+0,051, t 3,25). Ambas mitades de la muestra son positivas (+3,79% y +2,81%). |
 | 23 | `failed_breakout_spring_upthrust_1h` | 1h | +9,94% | +3,92% | **inconclusa** | Pasa 6 de 7; solo falla el Deflated Sharpe. 432 trades, 18/30 ventanas positivas (el mínimo), break-even de 5,46 bps, supera al 98% de los sorteos, Sharpe de 0,88. IC del ridge nulo (+0,009, t 0,46). Ambas mitades positivas (+7,78% y +2,00%), con la ganancia concentrada en las primeras 20 ventanas. |
 | 20 | `marubozu_volume_continuation_1h_3y` | 1h | +11,67% | +4,58% | **inconclusa** | Pasa 6 de 7; solo falla el Deflated Sharpe. 602 trades, 18/30 ventanas positivas, supera al 99% de los sorteos, Sharpe de 0,88. Toda la ganancia viene de las primeras 20 ventanas (+11,93%); las últimas 10 quedan planas (-0,22%). |
+| 32 | `stochastic_daily_momentum_sync_4h` | 4h | +2,03% | +3,55% | **inconclusa** | Pasa 4 de 7: neto positivo, 110 trades (>=100), 4/6 ventanas positivas y drawdown 2,12% (<15%). Falla el múltiplo de costo (break-even 10,13 bps = 1,7x, se exige 2x), el Deflated Sharpe (0,026 con 28 trials) y el control aleatorio (85%, se exige 95%). IC del ridge +0,142 (t 2,94). |
 
 Otras estrategias con neto positivo, todas **rechazadas**:
 
@@ -285,6 +357,8 @@ Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en 
 - **Muestra.** El Sharpe de ~0,9 en ~2,5 años tiene un error estándar de ~0,6: con ningún número de trials llega a un Deflated Sharpe de 0,95. 18 de 30 ventanas positivas no se distingue de una moneda (p binomial ≈ 0,18) y las tres están justo en el mínimo del 60%.
 - **Búsqueda.** El motor cuenta 28 trials sobre las mismas 900 días de validación; la búsqueda real es mayor. Un estadístico t por operación de ~1,6 a 1,7 es lo que alcanza la mejor de ~27 estrategias de puro ruido.
 
+**Candidata 32 (LINKUSDT, ronda 29 a 36).** Es la única de las ocho con neto positivo: +2,03% en 210 días (+3,55% anualizado), 110 trades, 4/6 ventanas positivas, payoff 1,88 y drawdown máximo 2,12%. Supera al 85% de los sorteos aleatorios con las mismas salidas y tiene IC del ridge +0,142 (t 2,94), pero no es rentable: su break-even es 10,13 bps (1,7x el costo asumido de 6 bps, por debajo del 2x exigido), el Deflated Sharpe es 0,026 con 28 trials y el percentil aleatorio no llega al 95%. Además su ganancia está concentrada en la primera ventana (+2,07% de los +2,03% totales; las otras cinco suman ≈0,00%), con una expectativa de +0,018% del capital por trade; a 2x el costo asumido el neto sería de unos -0,9%. Ver [Anexo B3](#anexo-b3-revisión-independiente-de-la-candidata-32).
+
 ### 3.4 Hallazgos transversales
 
 1. **Los casi aciertos con poca historia eran suerte.** `kalman_trend_initiation_volume_1h` y `tsmom_volume_confirmed_4h` parecían prometedores con 10 ventanas y se desvanecieron al probar ~3 años.
@@ -294,6 +368,10 @@ Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en 
 5. **Lo que dio neto positivo en la ronda 4 son eventos extremos con volumen y régimen.** Las reglas con neto positivo y bruto sólido (23, 25 y 27, más la 28 con menor margen) operan barras extremas con volumen alto. Junto con la 20 (marubozu), reglas con mecanismos distintos dan resultados parecidos sobre las mismas 900 días, lo que sugiere que el factor común (el evento de volumen y la mecánica de las barreras) hace el trabajo y la dirección poco. Un control con la dirección invertida sobre los mismos disparos lo decidiría y no se ha hecho.
 6. **Estandarizar por un modelo de volatilidad mejoró el margen de costos, no la significación.** La 25 (GARCH) y la 27 (Kalman más GARCH) tienen los mayores break-even del workspace (8,91 y 10,86 bps), pero también las muestras más pequeñas (162 y 128 trades) y operaciones agrupadas. El HMM (28) no mejoró a la regla de GARCH.
 7. **El Deflated Sharpe de 0,95 es muy exigente para estas muestras.** Ninguna estrategia estuvo cerca; con un Sharpe de ~0,9 en 2,5 años no se alcanza con ningún número de trials. Bajar el umbral a 0,80 o 0,90 no cambiaría ningún veredicto.
+8. **La ronda LINKUSDT 29 a 36 confirmó que el IC del modelo no certifica la estrategia.** El MFI (36) tuvo uno de los IC más altos de la ronda (+0,119, t 3,31) y perdió 7,89% bruto con 24,1% de acierto; Aroon (30) tuvo +0,159 (t 2,82) y perdió 1,23% bruto. En cambio la única con neto positivo (32, stochastic) tuvo IC +0,142 y un payoff de 1,88 que sobrevivió el costo en parte, aunque no el 2x.
+9. **Seis de las ocho reglas de 4h con vista diaria perdieron antes de costos** (29, 30, 33, 35, 36 y marginalmente 34 con +0,55% bruto); las dos con bruto positivo (31 OBV +1,11%, 34 EMV +0,55%) se quedaron sin margen de costos. La única con neto positivo (32) tenía el segundo mayor bruto de la ronda (+5,03%) y un payoff 1,88, pero su break-even de 10,13 bps no alcanza 2x.
+10. **La muestra dejó de ser el límite principal en esta ronda:** seis de ocho superaron 100 trades (98 en 31 y 68 en 29 son la excepción), así que el veredicto fue por costos, DSR y control aleatorio, no por falta de trades. Solo la 32 supera el percentil 50 del control aleatorio; las otras siete quedan entre el percentil 2 y el 39.
+
 
 ## Anexo A. Cómo se evaluó
 
@@ -311,6 +389,7 @@ Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en 
 | Ejecución | Orden en la apertura de la barra siguiente; si una barra toca stop y objetivo, gana el stop |
 | Costos | Comisión 0 y half spread de 1,0 bps por fill (supuesto: un broker que cobra solo spread); barrido de 0 a 50 bps |
 | Fuera del modelo | Funding y swaps; los objetivos se llenan al tocarse sin costo (favorece el resultado) |
+| Ronda 5 (8 estrategias nuevas, 4h + vista 1d, LINKUSDT) | 6 ventanas de 35 días (210 días, 2026-02-03 a 2026-08-31), datos desde 2025-10-01; 1d cerrado con `mtf.on_closed` (y 1d en formación solo en la 31); costos maker 2 / taker 5 bps + 1,0 bps half spread estimado; perfil con stop 2 ATR, objetivo 4 ATR y break-even a 2 ATR; holdout [2026-09-01, 2026-12-13) sellado y nunca leído |
 
 **Criterios de rentabilidad** (valores por defecto del plugin, fijados antes de correr y sin cambios): retorno neto positivo; al menos 100 trades; al menos 60% de las ventanas positivas; break-even de costos de al menos 2x el supuesto; Deflated Sharpe de al menos 0,95 con los trials acumulados; drawdown bajo el primer nivel de la escalera de riesgo; y superar al 95% de los sorteos de la misma señal con timing aleatorio y las mismas salidas.
 
@@ -342,6 +421,17 @@ Estado: **inconclusas**. Las revisó un agente de sesgos y otro de interpretaci�
 - **Detalles menores.** Un disparo del mismo sentido en la barra t+12 se acepta y alarga la posición más de 12 barras; es posible reentrar tras un stop del motor que la caminata aproximada de barreras no vio (un par de operaciones). Ambos son causales y pequeños.
 - **Prueba más informativa pendiente.** La regla congelada sobre datos nuevos (meses nuevos u otro perpetuo líquido), con el número de trials declarado de antemano y un spread medido; antes, el reparto largos/cortos y un control con la dirección invertida sobre los mismos disparos.
 
+## Anexo B3. Revisión independiente de la candidata 32
+
+Estado: **inconclusa**. La revisó un agente de sesgos y otro de interpretación de resultados, sin acceso al holdout.
+
+- **Lectura de resultados.** +2,03% neto sobre 210 días (+3,55% anualizado, extrapolación ruidosa), 110 trades, 4/6 ventanas positivas, payoff 1,88, drawdown 2,12% y Sharpe anualizado +0,56. Pasa neto positivo, mínimo de trades, ventanas positivas y drawdown; falla el múltiplo de costo (break-even 10,13 bps = 1,7x, frente a 12 bps para 2x), el Deflated Sharpe (0,026 con 28 trials acumulados) y el percentil aleatorio (85% frente a 95%).
+- **Costos: el punto decisivo.** El bruto es +5,03%; comisiones 2,48% más slippage 0,49% consumen el 59% del bruto. A 2x el costo asumido el neto sería de unos -0,9%; el margen que falta es de 1,9 bps (18%). Los objetivos se llenan al tocarse sin cola, el spread real no está medido y el funding no está modelado.
+- **Concentración y muestra.** La ventana 1 aporta +2,07% de los +2,03% totales; las otras cinco suman ≈0,00% (+0,08, -1,69, -0,49, +1,14, +0,96). La expectativa es +0,018% del capital por trade (~0,018R al 1% de riesgo); uno o dos trades pueden borrarla. El error estándar del Sharpe anualizado en 0,575 años es ~1,3, así que +0,56 está a ~0,4 errores estándar de cero incluso antes de deflactar. 110 trades apenas superan el piso de 100.
+- **Búsqueda.** El motor cuenta 28 trials sobre LINKUSDT (24 previos + 8 nuevos); no cuenta los 8 configs ridge (1 por experimento), ni las tres calibraciones de frecuencia pre-validación (Aroon de 70/30 a oscilador por cero, OBV de rango 3 a 4 ATR, EMV de techo de volumen 1,2 a 1,5), ni la búsqueda efectiva heredada de O(10²). Todo eso solo baja el DSR; ningún veredicto cambia.
+- **Auditoría de sesgos.** Sin look-ahead ni fuga en `features.py`/`strategy.py` ni en `mtf.on_closed` (solo ventanas móviles causales y la última barra diaria cerrada; el estocástico diario no usa la barra en formación); timing de ejecución, costos y perfil de riesgo coinciden con el motor; holdout [2026-09-01, 2026-12-13) sellado y sin ningún archivo posterior a 2026-08-31. El DSR de 0,026 cuenta 28 de los 32 backtests finales (24 previos + 8 nuevos), no cuenta los 8 configs ridge ni las tres calibraciones de frecuencia pre-validación; corregir el conteo solo lo baja. Veredicto de la revisión: "no profitable strategy was found; the candidate is inconclusive only" está respaldado.
+- **Holdout.** [2026-09-01, 2026-12-13) nunca evaluado; las conclusiones valen solo para las 6 ventanas de validación. La candidata es una candidata, no una conclusión.
+
 ## Anexo C. Limitaciones
 
 - Un solo activo y unos 3 años de historia, con un régimen concreto. Las 28 estrategias comparten las mismas ventanas de validación.
@@ -352,6 +442,7 @@ Estado: **inconclusas**. Las revisó un agente de sesgos y otro de interpretaci�
 - El tope de concentración del 25% limita el tamaño real: el riesgo efectivo por operación es bastante menor que el 1% nominal.
 - Las ventanas del re-test de 3 años se solapan en un tercio con las de la ronda 2, y las 20 ventanas inéditas lo son solo para cada estrategia concreta que se re-testeó.
 - Los parámetros de algunas reglas (ventanas y umbrales) se eligieron mirando solo cuántas entradas producían, sin retornos, para alcanzar el mínimo de 100 trades; está declarado en cada `strategy.md`.
+- La ronda LINKUSDT 29 a 36 usa un solo activo (LINKUSDT), 210 días de validación (6 ventanas de 35 días) y una vista diaria derivada de las mismas velas de 4h; el IC y el holdout tienen menos observaciones que en BTCUSDT. Los resultados excluyen funding y usan un half spread estimado de 1,0 bps; el apalancamiento quedó sin fijar en el perfil.
 
 ## Anexo D. Pendientes
 
@@ -360,3 +451,4 @@ Estado: **inconclusas**. Las revisó un agente de sesgos y otro de interpretaci�
 - Para las candidatas 20, 23 y 25: reparto largos/cortos, control con la dirección invertida y la regla congelada en datos nuevos con el número de trials declarado antes (ver Anexo B2).
 - Probar la regla congelada en otro activo líquido (por ejemplo ETHUSDT, ya viable con velas de 1 minuto) o en meses nuevos, con el número de trials declarado de antemano.
 - El holdout (46 días, unos 30 trades) solo se ofrecería con el pipeline congelado y si se pide; tiene muy poco poder estadístico.
+- Para la ronda LINKUSDT 29 a 36: medir el spread real, modelar funding y revisar si la candidata 32 conserva su margen al 2x con costos medidos; sus features 4h+1d podrían probarse como label de barreras en una nueva versión pre-registrada.
