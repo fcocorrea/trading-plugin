@@ -1,6 +1,6 @@
 ---
 name: strategy-discovery
-description: Discovers profitable trading strategies from data. Picks or takes the asset, timeframes and style (scalping, day trading, swing), on a single timeframe or on several at once (a macro view, a setup view and an entry view), proposes strategies built on volume and technical indicators (moving averages, oscillators, VWAP, bands, candles; Murphy's technical analysis), implements each one in Python, backtests it with costs, and repeats with a fixed budget without repeating strategies already evaluated. Use when the user asks to find, discover or propose a profitable strategy, or to backtest a technical-indicator strategy.
+description: Discovers profitable trading strategies from data. Picks or takes the asset, timeframes and style (scalping, day trading, swing), on a single timeframe or on several at once (a macro view, a setup view and an entry view), and optionally reads another asset as context (cross-asset correlation), proposes strategies built on volume and technical indicators (moving averages, oscillators, VWAP, bands, candles; Murphy's technical analysis), implements each one in Python, backtests it with costs, and repeats with a fixed budget without repeating strategies already evaluated. Use when the user asks to find, discover or propose a profitable strategy, or to backtest a technical-indicator strategy.
 ---
 # Strategy discovery
 
@@ -89,6 +89,38 @@ good  RSI(14)[t] - RSI(14)[t-5] <= -20 and RSI(14)[t] < 35
 
 The first fires whenever the level is reached, whatever the route; the second asks for the direction and the speed of the move that produced it, which is the actual momentum event.
 
+## Cross-asset context (optional)
+
+A strategy can look at other assets to decide when to trade and when not to, the way a discretionary trader looks at the dollar index before taking a risk asset. This is an option, never an obligation: a strategy on one asset is as valid as one that reads another. Consider it when choosing the strategy, and use it only if there is an economic link you can state. Do not add a second asset to make a strategy look richer: every pair, window and threshold is a degree of freedom and a trial.
+
+Examples of links worth stating (they are examples, not a menu): a risk asset against the dollar index (when the dollar rises, risk assets tend to come under pressure, and the reverse); a commodity and the currency of its main exporter (copper and the Chilean peso, with USD/CLP falling when copper rises); real yields (10-year TIPS) and gold; a large asset and the smaller ones that follow it (BTC against ETH and SOL).
+
+**Two uses.**
+- *Driver.* The move of the other asset informs the traded one (lead-lag, beta to the other asset's return).
+- *Regime.* Assets that usually move together carry information when that stops being true. A fall or a sign change in the rolling correlation of a strongly correlated pair, measured against its own longer baseline, suggests that the regime changed, and it is a reason to stand aside, to cut size or to switch the rule. Describe it as a progression, in line with the rest of the skill: the correlation of the last N returns minus the correlation of the previous M, not the level of the correlation on one date.
+
+**Data comes first.** Before designing anything around another asset:
+1. Check what is stored (`trading-engine assets`, `trading-engine check-data <SYMBOL>`).
+2. If the data is missing, ask the user: either they download it, or the agent downloads it from a free source the engine implements (`trading-engine fetch`, one day first, then the range). Say which symbol, period, cadence and source. Never use paid sources without authorization.
+3. Files from other providers enter through `generic_csv`, and only on a market that is `implemented`. If the market is not implemented, say so and stop there: never bypass the check, and never replace a series with a proxy, a remembered value or an invented one.
+4. Do not start the experiment until the second asset's data covers the same period as the traded asset's, holdout excluded.
+
+**The reference asset is context only.** It is never traded, simulated or backtested: it stays out of `universe.symbols`, the backtest keeps simulating the one asset the strategy trades, and the reference asset only feeds the correlation (or beta, or lead-lag) that the strategy reads as extra information. Computing that correlation in `features.py` is fine: the strategy needs nothing more from the second asset.
+
+**How to do it without look-ahead.** The causality checks of the engine truncate the bars of the traded asset and recompute the features. They also cover the reference asset if, and only if, the feature loads the reference data up to the last timestamp of the bars it received and not a day further:
+- Load the reference bars at the entry timeframe (or from its `bars_1m` store, which is much cheaper than the trades) from one cadence before the first timestamp of the received bars up to their last timestamp (bars are stamped with their close, and `load_bars` excludes its end), with `catalog.resolve` and `data.load.load_bars`. A truncated history then truncates the reference series too, and a correlation that reads the future is refused like any other feature. The reference asset must be declared in the workspace (`{{command_prefix}}add-asset`) to be resolved.
+- Keep the loading in one place (the experiment's `features.py`) and cache it, because the checks recompute the family several times.
+- Join on the close time with the last value at or before the decision close (backward as-of join). With the same 24x7 clock the grids coincide; with another calendar, set a maximum staleness and treat an older value as missing.
+- Run `trading-engine check-data <REFERENCE>`: the engine checks the coverage of the traded asset only. Write the coverage and source of the reference data in `research.md`, because the identity of a run hashes the traded asset's data and a re-downloaded reference series would not change it (use `--rerun` after replacing it).
+- Add to `test_strategy.py` the truncation test, on the correlation columns as well.
+
+**Rules for the analysis:**
+- Correlate returns over a declared window, never price levels.
+- At a decision close the other asset contributes only what was published at or before that close. Calendars differ (24x7 crypto, 24x5 currencies, exchange hours, daily series published with delay): a stale value is stale, and a daily close that is published after the decision bar does not exist yet.
+- A rolling correlation is noisy: its standard error is about 1/sqrt(N), so a window of 60 observations has a standard error of about 0.13 and a change of 0.2 is hardly distinguishable from noise. State the window and what difference counts as a break, and fix them in `strategy.md` before the backtest, estimated on training windows only.
+- The pair, the window and the thresholds are part of the pre-registration; trying pairs until one works is data mining.
+- Say in `strategy.md` where the other asset trades (its session and market), what its volume means (an index has none), and what it costs to read it (nothing is traded on it).
+
 ## Hardening the signal: five equations
 
 Quantitative funds do not have better traders; they have better filters, better sizing and better
@@ -160,7 +192,7 @@ Before proposing anything, read every `experiments/*/strategy.md` of the workspa
 
 ## Loop
 
-1. **Propose.** One hypothesis with an economic mechanism: who is on the other side and why the edge should exist. Draw indicator ideas from `references/murphy.md` (trend, moving averages, oscillators, volume, candles, patterns). Combine at most a few; every extra rule is a degree of freedom. Choose the timeframe stack (one or several, see the sections on timeframes). The X axis is built from the progressions of the section above, never from a level on a single bar: for each feature say over which window and time unit it is measured and why it carries more context than the static level it replaces.
+1. **Propose.** One hypothesis with an economic mechanism: who is on the other side and why the edge should exist. Draw indicator ideas from `references/murphy.md` (trend, moving averages, oscillators, volume, candles, patterns). Combine at most a few; every extra rule is a degree of freedom. Choose the timeframe stack (one or several, see the sections on timeframes) and decide whether another asset adds context (optional, see the section on cross-asset context). The X axis is built from the progressions of the section above, never from a level on a single bar: for each feature say over which window and time unit it is measured and why it carries more context than the static level it replaces.
 2. **Find the reference.** Per the workspace rules, find the book's implementation for labels, walk-forward, backtest, costs and risk with the `ml4t-code-scout` agent, and cite the permalinks in `research.md`.
 3. **Create the folder** `experiments/<descriptive_name>/` in the workspace. The name says what the strategy does, in `snake_case` (for example `vwap_pullback_volume_confirmation_1h`). It must not exist.
    ```
@@ -225,6 +257,9 @@ What it does, in plain words: the market behavior, the indicators and why.
 
 ## Timeframes
 The entry timeframe (decision cadence) and, if there are more, each larger timeframe with its role (trend, setup, volume, momentum...), the analysis it carries and whether it reads the forming bar or the closed bars. Say that the ATR is measured on the entry timeframe. A single-timeframe strategy writes one line.
+
+## Cross-asset context   <!-- optional: omit when the strategy reads one asset -->
+The other asset or assets, the economic link, whether the correlation is used as a driver or as a regime signal, the window and the thresholds, and where the data comes from (stored, downloaded by the user or by the agent).
 
 ## Features (the X axis)
 Each feature, its timeframe, its lookback window, its time unit, and why the progression it encodes carries more context than the static level it replaces.
