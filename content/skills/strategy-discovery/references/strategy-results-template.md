@@ -76,4 +76,4 @@ One document at the workspace root with the results of every strategy evaluated 
 
 ## Committing the document
 
-The document is versioned on the `strategy-results` branch of the plugin repository, as `docs/strategy-results.md`, and nowhere else. The procedure is in the `strategy-results.md` section of `SKILL.md`.
+The document is versioned on the `strategy-results` branch of the plugin repository, as `docs/strategy-results.md`. The code of the strategies that are `profitable`, or `inconclusive` with a positive net return, goes on the same branch under `docs/strategies/<name>/` (without `run_log/`). Nothing else is committed there. The procedure is in the `strategy-results.md` section of `SKILL.md`.

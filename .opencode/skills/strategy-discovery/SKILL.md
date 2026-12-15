@@ -157,7 +157,7 @@ Before proposing anything, read every `experiments/*/strategy.md` of the workspa
 9. **Judge** with the criterion below.
 10. **Review.** The `bias-reviewer` agent reviews any strategy before it is called profitable; the `results-analyst` agent interprets the numbers.
 11. **Document.** Complete the conclusions in `strategy.md` and set its status, also when it is rejected. Rejections are information for the next run. Then add the strategy to `strategy-results.md` (section below).
-12. **Repeat or stop.** If it is not profitable, go back to step 1 with a different strategy. Stop at the first profitable one, or when the budget is spent: 8 strategies per run unless the user sets another number. Then refresh the conclusions of `strategy-results.md`, commit it as described below and report honestly.
+12. **Repeat or stop.** If it is not profitable, go back to step 1 with a different strategy. Stop at the first profitable one, or when the budget is spent: 8 strategies per run unless the user sets another number. Then refresh the conclusions of `strategy-results.md`, commit it together with the code of the strategies that qualify, as described below, and report honestly.
 
 ## Profitable means (on the validation windows, never the holdout)
 
@@ -215,17 +215,21 @@ Structure: three numbered sections, then annexes.
 1. **Resultados**: a single table with all the strategies, not split by round or run, with the extra column `Rentabilidad anual` (the net return projected to one year).
 2. **Detalle de las estrategias**: one entry per strategy with the name as title, asset, timeframe and description of the rule.
 3. **Conclusiones**: the verdict, the best strategies found (profitable and passing the tests, or with a positive net return but an inconclusive result), the reading of the best candidate and the cross-cutting findings.
-- Annexes: evaluation setup and criteria, review of the strongest candidate, limitations, pending work.
+- Annexes: evaluation setup and criteria, review of the strongest candidates, limitations, pending work.
 
 Rules:
 - Update the existing document: add rows, details and conclusions; do not regenerate it. If it does not exist, create it from the template.
 - Figures come from the `run_log/` of each experiment and the backtest output, never from memory. Compute the annualized return with a script, as the template says.
 - Never present a strategy that failed a criterion as profitable. When none passes all of them, say so in the first lines and in section 3.
 
-**Commit.** Commit this document, and only this document, on the branch `strategy-results` of the plugin repository, as `docs/strategy-results.md`. Never on `main` or on the branch that is checked out. Do it once, when the run ends:
+**Commit.** Commit this document, and the code of the strategies that qualify (below), on the branch `strategy-results` of the plugin repository: the document as `docs/strategy-results.md`, each strategy under `docs/strategies/<name>/`. Nothing else goes in this commit. Never on `main` or on the branch that is checked out. Do it once, when the run ends.
+
+A strategy qualifies for its code to be documented when its `status` is `profitable` (it passed every criterion), or `inconclusive` with a positive net return. Rejected strategies do not qualify, even with a positive net, and neither does an inconclusive one with a zero or negative net. For each one that qualifies and is not on the branch yet, copy these files of its experiment folder: `features.py`, `strategy.py`, `test_strategy.py`, `setup.yaml`, `research.md`, `strategy.md` and `training/*.yaml`. Never copy `run_log/` (it holds the registry and predictions), `__pycache__/` or any data. Take the files as they are when the run ends, with the conclusions of `strategy.md` written and any frozen parameters (a fitted filter or model) inside `features.py`, so that the strategy can be reproduced. A strategy already on the branch is copied again only if its status or conclusions changed, and the commit message says so.
+
+Steps:
 1. `git -C "<plugin root>" rev-parse --is-inside-work-tree` must succeed and the repository must be the plugin's own checkout. If it is not (an installed copy of the plugin, for example), do not initialize a repository or commit anywhere else: tell the user that the document was updated but not committed, and why.
 2. Check out the branch in a temporary worktree outside the repository so the working tree and the current branch stay as they are: `git -C "<plugin root>" worktree add <temp dir> strategy-results`. If the branch only exists on the remote, use `-b strategy-results origin/strategy-results`; if it exists nowhere, create it from `origin/main` with `-b strategy-results <temp dir> origin/main`.
-3. Copy `strategy-results.md` to `<temp dir>/docs/strategy-results.md`, `git add` that file alone and commit it. The message is one imperative line that says what changed (`Add strategies 21 to 24 to the results document`), and names any earlier figure that was corrected.
+3. Copy `strategy-results.md` to `<temp dir>/docs/strategy-results.md` and the qualifying strategies to `<temp dir>/docs/strategies/<name>/`, `git add` those paths alone and commit. The message is one imperative line that says what changed (`Add strategies 21 to 24 and the code of the inconclusive ones`), and names any earlier figure that was corrected. The document and the code may go in two commits if that reads better.
 4. Remove the worktree with `git -C "<plugin root>" worktree remove <temp dir>`.
 5. Do not push. Say the commit hash and ask the user whether to push `strategy-results`.
 
