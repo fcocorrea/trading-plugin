@@ -1,0 +1,75 @@
+strategy_id: garch_calm_shock_continuation_1h
+setup_version: v1
+
+strategy_map:
+  family: price_based
+  edge_source: informational_advantage
+  pnl_decomposition: [price_pnl, fees, slippage]
+  failure_modes:
+    - a shock larger than the model expects is a liquidation spike that reverses instead of an information event
+    - the GARCH parameters fitted on 2023-2024 drift away from later regimes and the z-score stops being calibrated
+    - shocks cluster in few episodes, so the effective sample is smaller than the trade count
+
+universe:
+  symbols: [BTCUSDT]
+  market: crypto_perp_usdt
+  requires: [trades, volume, aggressor_side]
+  eligibility_rule: single declared symbol, always tradable (24x7 perpetual)
+
+decision:
+  cadence: 1h
+  bar_type: time
+  snapshot: bar_close
+  execution_delay: next_bar_open
+
+mapping:
+  position_state_space: long_short
+  entry_logic: threshold
+  sizing: fixed_fractional
+
+constraints: {}
+
+costs:
+  fee_maker_bps: 0
+  fee_taker_bps: 0
+  slippage_model: estimated_half_spread
+  slippage_bps: 1.0
+  sensitivity_bps: [0, 1, 2, 5, 10, 20, 50]
+  funding_modeled: false
+
+labels:
+  - name: fwd_ret_12h
+    horizon: 12h
+    target: return
+    primary: true
+
+features:
+  families:
+    - name: garch_state
+      role: state
+      hypothesis: The return of the bar divided by the GARCH(1,1) one-step volatility forecast measures how surprising the move is relative to the regime, and the forecast against its weekly median tells whether the market was calm before it.
+      inputs: close
+      lookback: 169
+      lag: 0
+      failure_mode: Frozen parameters become stale; Gaussian likelihood understates the tails.
+    - name: volume_expansion
+      role: signal
+      hypothesis: Volume of the bar against the previous 24 bars shows whether the shock came with new participation.
+      inputs: volume
+      lookback: 25
+      lag: 0
+      failure_mode: Scheduled events inflate volume without information.
+
+metrics:
+  selection: rank_ic
+  report: [rank_ic, ic_ir, net_sharpe, deflated_sharpe, max_drawdown, turnover, break_even_cost_bps]
+
+evaluation:
+  protocol: walk_forward
+  n_splits: 30
+  train_size: 60D
+  val_size: 30D
+  data_start: 2023-10-01
+  holdout:
+    start: 2026-10-26
+    end: 2026-12-11

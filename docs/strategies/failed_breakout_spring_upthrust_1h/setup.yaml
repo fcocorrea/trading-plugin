@@ -1,0 +1,82 @@
+strategy_id: failed_breakout_spring_upthrust_1h
+setup_version: v1
+
+strategy_map:
+  family: price_based
+  edge_source: liquidity_provision
+  pnl_decomposition: [price_pnl, fees, slippage]
+  failure_modes:
+    - a pierce of the extreme that closes back inside is the first bar of a real breakout, not a trap
+    - the 48-bar extreme is arbitrary and the pierce is a few ticks of noise in a quiet market
+    - counter-trend entries in a strong trend are stopped repeatedly
+
+universe:
+  symbols: [BTCUSDT]
+  market: crypto_perp_usdt
+  requires: [trades, volume, aggressor_side]
+  eligibility_rule: single declared symbol, always tradable (24x7 perpetual)
+
+decision:
+  cadence: 1h
+  bar_type: time
+  snapshot: bar_close
+  execution_delay: next_bar_open
+
+mapping:
+  position_state_space: long_short
+  entry_logic: threshold
+  sizing: fixed_fractional
+
+constraints: {}
+
+costs:
+  fee_maker_bps: 0
+  fee_taker_bps: 0
+  slippage_model: estimated_half_spread
+  slippage_bps: 1.0
+  sensitivity_bps: [0, 1, 2, 5, 10, 20, 50]
+  funding_modeled: false
+
+labels:
+  - name: fwd_ret_12h
+    horizon: 12h
+    target: return
+    primary: true
+
+features:
+  families:
+    - name: pierce_and_recovery
+      role: signal
+      hypothesis: How far the bar pierced the extreme of the previous 48 bars and how far inside it closed describe a rejected move, the footprint of stops taken and absorbed by passive liquidity.
+      inputs: high, low, close
+      lookback: 63
+      lag: 0
+      failure_mode: A shallow pierce is noise; a deep one is a real breakout.
+    - name: close_position
+      role: signal
+      hypothesis: Where the close sits inside the bar range separates rejection from indecision.
+      inputs: high, low, close
+      lookback: 1
+      lag: 0
+      failure_mode: Close position is unstable on narrow bars.
+    - name: volume_expansion
+      role: signal
+      hypothesis: Volume of the bar against the previous 24 bars shows whether the rejection was backed by participation (absorption) or was thin.
+      inputs: volume
+      lookback: 25
+      lag: 0
+      failure_mode: Scheduled events inflate volume without information.
+
+metrics:
+  selection: rank_ic
+  report: [rank_ic, ic_ir, net_sharpe, deflated_sharpe, max_drawdown, turnover, break_even_cost_bps]
+
+evaluation:
+  protocol: walk_forward
+  n_splits: 30
+  train_size: 60D
+  val_size: 30D
+  data_start: 2023-10-01
+  holdout:
+    start: 2026-10-26
+    end: 2026-12-11
