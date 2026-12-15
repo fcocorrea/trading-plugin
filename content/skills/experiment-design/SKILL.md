@@ -36,7 +36,7 @@ Templates live in `{{plugin_root}}/templates/experiment/` (`trading-engine root`
 | `constraints` | leverage and other hard limits | — |
 | `costs` | fees, slippage model, cost sweep | fees ≥ 0; quoted spread needs quotes; sweep starts at 0 |
 | `labels` | targets and horizons | horizon is a multiple of the cadence; exactly one primary |
-| `features.families` | feature register (ch08) | each family has role, hypothesis, inputs, lookback, lag, failure mode; at least one `signal` family |
+| `features.families` | feature register (ch08) | each family has role, hypothesis, inputs, lookback, lag, failure mode; at least one `signal` family; lookback and lag are in decision bars, also for a family that reads a larger timeframe through `trading_engine.mtf` (a 50-bar EMA on 4h over a 15m entry is 800) |
 | `metrics` | selection metric and report set | selection is a model or signal metric, never a strategy outcome |
 | `evaluation` | walk-forward protocol and sealed holdout | enough history before the first fold, feature warm-up included |
 

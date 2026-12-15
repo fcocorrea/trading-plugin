@@ -1,6 +1,6 @@
 ---
 name: strategy-discovery
-description: Discovers profitable trading strategies from data. Picks or takes the asset, timeframe and style (scalping, day trading, swing), proposes strategies built on volume and technical indicators (moving averages, oscillators, VWAP, bands, candles; Murphy's technical analysis), implements each one in Python, backtests it with costs, and repeats with a fixed budget without repeating strategies already evaluated. Use when the user asks to find, discover or propose a profitable strategy, or to backtest a technical-indicator strategy.
+description: Discovers profitable trading strategies from data. Picks or takes the asset, timeframes and style (scalping, day trading, swing), on a single timeframe or on several at once (a macro view, a setup view and an entry view), proposes strategies built on volume and technical indicators (moving averages, oscillators, VWAP, bands, candles; Murphy's technical analysis), implements each one in Python, backtests it with costs, and repeats with a fixed budget without repeating strategies already evaluated. Use when the user asks to find, discover or propose a profitable strategy, or to backtest a technical-indicator strategy.
 ---
 # Strategy discovery
 
@@ -18,15 +18,47 @@ Every rule of the plugin applies: `experiment-design` (versioned setup, sealed h
 - Their forex volume is usually a tick count. Real volume is the rule; tick volume (`volume_ticks`) is used only if no source gives real volume and the user authorizes it (`data-schema`).
 - Never use paid sources without the user's authorization.
 
-**Style and timeframe.** The decision cadence comes from `catalog/timeframes.yaml`. If the user does not choose, propose one and justify it.
+**Style and timeframes.** A strategy reads the market at one scale or at several, from the macro to the micro, the way a discretionary trader does. If the user names the timeframes, use them. If not, choose them from the style and the hypothesis, and say what you chose and why. The timeframes come from `catalog/timeframes.yaml`.
 
-| Style | Typical cadence | Holding |
-|---|---|---|
-| Scalping | 1m, 5m | minutes |
-| Day trading | 15m, 1h | within the day |
-| Swing | 4h, 1d | days |
+| Style | Entry timeframe (decision cadence) | Typical stacks, macro to micro | Holding |
+|---|---|---|---|
+| Scalping | 1m, 5m | 15m, 5m, 1m or 15m, 5m | minutes |
+| Day trading | 15m, 1h | 4h, 1h, 15m or 1d, 4h, 1h | within the day |
+| Swing | 4h, 1d | 1d, 4h | days |
 
-Costs weigh more as the cadence shortens. With trades only the spread is estimated, so a scalping edge must survive the cost sweep with margin.
+The stacks are examples, not a menu: any stack in which each timeframe is a whole multiple of the one below is allowed, and a strategy on one timeframe is as valid as one on three.
+
+- **The entry timeframe is the decision cadence** (`decision.cadence` in `setup.yaml`). Its bar must be closed to decide, the order fills at the next open, and the ATR of the risk profile (stop, target, size) is always measured on it. A longer entry timeframe than the style needs only costs more edge, so prefer the longest one that still gives the style's holding time.
+- **Larger timeframes are views of the market, and they may use the bar still forming.** A macro read does not need the higher bar to be closed: the 4h candle in progress, the day's range so far, the volume of the current hour against the previous ones are legitimate inputs. Closed higher bars are available too, and the strategy says which view each feature uses.
+- **Each timeframe has its own analysis, and the analysis is the strategy.** One timeframe can host several analyses (trend and volume), and the same analysis can run on several timeframes (RSI on 15m and on 1h). Examples: 4h for trend, 1h for setup, 15m for entry; or 1h for the volume trend and 15m for the oscillator. Every analysis is declared with its timeframe, its window and its purpose (see `strategy.md`).
+- Costs weigh more as the entry timeframe shortens. With trades only the spread is estimated, so a scalping edge must survive the cost sweep with margin.
+
+## Several timeframes in one experiment
+
+The engine loads and simulates one cadence per experiment, so the entry timeframe is the decision cadence and the larger ones are derived from the same bars with `trading_engine.mtf`. Never load a second cadence by hand and never resample with a function of your own: the helper aligns by close time and guarantees that row t reads only rows <= t.
+
+```python
+import polars as pl
+from trading_engine import mtf
+
+BASE = "15m"   # entry timeframe, the decision cadence of setup.yaml
+
+def trend_4h(bars):
+    forming = mtf.forming_bars(bars, BASE, "4h")             # the 4h candle in progress: 4h_open, 4h_high, 4h_close...
+    ema = mtf.on_closed(bars, BASE, "4h",                    # an indicator on the closed 4h bars, held between closes
+                        lambda s: s.select(pl.col("close").ewm_mean(span=50, adjust=False).alias("ema_50")))
+    atr_15m = bars.select(atr_expr())["atr"]                 # ATR of the entry timeframe, as the risk profile measures it
+    return pl.DataFrame({"gap_atr_4h": (forming["4h_close"] - ema["4h_ema_50"]) / atr_15m})
+```
+
+- `forming_bars(bars, base, higher)`: the higher bar that contains each row, aggregated up to that row (open, running high and low, close so far, volume so far, `bars_in_bucket`).
+- `closed_bars(bars, base, higher)`: the last higher bar already closed at each row, held until the next close (null until the first complete one).
+- `on_closed(bars, base, higher, indicator)`: runs a causal `indicator(series)` on the series of closed higher bars and aligns its columns to the decision rows. Use it for EMA, RSI, ATR of the higher timeframe or a volume trend; combine it with `forming_bars` when the strategy also reads the candle in progress.
+- Name every feature with its timeframe (`ema_50_4h`, `rsi_delta_5_1h`), and declare the lookback in decision bars in `setup.yaml`: a 50-bar EMA on 4h over a 15m entry is 800 bars.
+- The causality checks of the engine (`LookAheadError`) recompute everything on truncated histories, so a view that reads the future is refused, forming bars included. Add to `test_strategy.py` the same truncation test the single-timeframe strategies have.
+- Tests of an experiment that imports `trading_engine` run with the engine's interpreter and `PYTHONPATH="<plugin root>/engine"`.
+- **The stack is part of the pre-registration.** The timeframes, the analysis on each and the view (forming or closed) are fixed in `strategy.md` before the backtest, because each alternative stack is a different strategy and a trial for the Deflated Sharpe. Counting entries to choose a threshold is allowed, as for any strategy; trying stacks until one works is not.
+- A wider stack multiplies the degrees of freedom: add a timeframe only if you can say what it sees that the others do not.
 
 ## Volume
 
@@ -41,7 +73,7 @@ The independent variables (the X axis) are where the pattern lives. On a time se
   - *Deltas and cumulative changes.* $\Delta X_t = X_t - X_{t-k}$ in points or percent, cumulative return, and the cumulative rise or fall over the last N bars.
   - *Slope, velocity and acceleration.* First and second differences of the indicator or of price, or the slope of a rolling linear regression over the window: the same delta at a different speed is a different context.
   - *Sequence and regime structure.* Count of consecutive up or down bars, higher or lower highs and lows, compression or expansion of volatility or of the bar range, and where the current bar sits inside its recent range.
-- **Windows and no look-ahead.** Every progression uses only data available at the close of the decision bar, which the engine enforces (`LookAheadError`). Declare the lookback length and the time unit next to the feature, both in `features.py` and in `strategy.md`: `rsi_delta_5` is `rsi[t] - rsi[t-5]` on 1h bars, and the name says it. A window that ends before the decision bar is only acceptable if the strategy delays the entry accordingly; never shift a window to steal the extra bar.
+- **Windows and no look-ahead.** Every progression uses only data available at the close of the decision bar, which the engine enforces (`LookAheadError`). With several timeframes, a larger timeframe may be read through its forming bar (see the section on several timeframes), which is still data available at that close. Declare the lookback length and the time unit next to the feature, both in `features.py` and in `strategy.md`: `rsi_delta_5` is `rsi[t] - rsi[t-5]` on 1h bars, and the name says it. A window that ends before the decision bar is only acceptable if the strategy delays the entry accordingly; never shift a window to steal the extra bar.
 - **Justify the context.** For each feature, state why the progression carries more information than the static level it replaces and which regime change it captures. A dynamic feature nobody can justify is just an extra degree of freedom.
 
 Same indicator, same idea, different X axis:
@@ -128,7 +160,7 @@ Before proposing anything, read every `experiments/*/strategy.md` of the workspa
 
 ## Loop
 
-1. **Propose.** One hypothesis with an economic mechanism: who is on the other side and why the edge should exist. Draw indicator ideas from `references/murphy.md` (trend, moving averages, oscillators, volume, candles, patterns). Combine at most a few; every extra rule is a degree of freedom. The X axis is built from the progressions of the section above, never from a level on a single bar: for each feature say over which window and time unit it is measured and why it carries more context than the static level it replaces.
+1. **Propose.** One hypothesis with an economic mechanism: who is on the other side and why the edge should exist. Draw indicator ideas from `references/murphy.md` (trend, moving averages, oscillators, volume, candles, patterns). Combine at most a few; every extra rule is a degree of freedom. Choose the timeframe stack (one or several, see the sections on timeframes). The X axis is built from the progressions of the section above, never from a level on a single bar: for each feature say over which window and time unit it is measured and why it carries more context than the static level it replaces.
 2. **Find the reference.** Per the workspace rules, find the book's implementation for labels, walk-forward, backtest, costs and risk with the `ml4t-code-scout` agent, and cite the permalinks in `research.md`.
 3. **Create the folder** `experiments/<descriptive_name>/` in the workspace. The name says what the strategy does, in `snake_case` (for example `vwap_pullback_volume_confirmation_1h`). It must not exist.
    ```
@@ -191,8 +223,11 @@ trials: <configs counted for the Deflated Sharpe, this strategy only>
 ## Description
 What it does, in plain words: the market behavior, the indicators and why.
 
+## Timeframes
+The entry timeframe (decision cadence) and, if there are more, each larger timeframe with its role (trend, setup, volume, momentum...), the analysis it carries and whether it reads the forming bar or the closed bars. Say that the ATR is measured on the entry timeframe. A single-timeframe strategy writes one line.
+
 ## Features (the X axis)
-Each feature, its lookback window, its time unit, and why the progression it encodes carries more context than the static level it replaces.
+Each feature, its timeframe, its lookback window, its time unit, and why the progression it encodes carries more context than the static level it replaces.
 
 ## Rules
 Entry, exit, filters, how volume confirms, parameters and their pre-registered values.
