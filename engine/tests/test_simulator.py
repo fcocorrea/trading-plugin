@@ -151,6 +151,104 @@ def test_stop_new_while_flat_ends_trading_for_the_window_and_says_so():
     assert len(r.trades) == 1 and r.halted == "stop_new"
 
 
+def test_break_even_triggers_at_half_the_take_profit_and_covers_costs_long():
+    # Entry bar 1 at open 100 (price 100.05 with slippage). ATR 1, stop 2 ATR, target 4 ATR.
+    # Trigger at entry + 2 ATR = 102.05 (half of the 4 ATR take-profit); bar 2 reaches 102.5.
+    # Bar 3 pulls back to 99.8 and must stop at the cost-covering break-even level with net ~ 0.
+    costs = Costs(fee_maker_bps=2.0, fee_taker_bps=10.0, slippage_bps=5.0)
+    b = bars(
+        opens=[100.0, 100.0, 101.0, 101.5, 100.0, 100.0, 100.0],
+        highs=[100.0, 101.0, 102.5, 101.6, 100.0, 100.0, 100.0],
+        lows=[100.0, 99.8, 100.8, 99.8, 100.0, 100.0, 100.0],
+        closes=[100.0, 100.5, 102.0, 99.9, 100.0, 100.0, 100.0],
+        side=[1, 1, 1, 0, 0, 0, 0],
+    )
+    (t,) = simulate(b, 0, 7, cfg(
+        costs=costs, stop_atr=2.0, take_profit_atr=4.0,
+        break_even_trigger_atr=2.0, break_even_offset_atr=0.0,
+    )).trades
+    assert (t.reason, t.exit_bar) == ("stop_loss", 3)
+    assert t.exit_price > t.entry_price
+    assert t.net == pytest.approx(0.0, abs=1e-9)
+
+    # Without the overlay the same pullback does not reach the original stop (entry - 2 ATR).
+    (no_be,) = simulate(b, 0, 7, cfg(costs=costs, stop_atr=2.0, take_profit_atr=4.0)).trades
+    assert (no_be.reason, no_be.exit_bar) == ("signal", 4)
+
+
+def test_break_even_short_mirror_covers_costs():
+    costs = Costs(fee_maker_bps=2.0, fee_taker_bps=10.0, slippage_bps=5.0)
+    b = bars(
+        opens=[100.0, 100.0, 99.0, 98.5, 100.0, 100.0, 100.0],
+        highs=[100.0, 100.2, 99.2, 100.0, 100.0, 100.0, 100.0],
+        lows=[100.0, 98.8, 97.5, 98.0, 100.0, 100.0, 100.0],
+        closes=[100.0, 99.5, 97.8, 99.8, 100.0, 100.0, 100.0],
+        side=[-1, -1, -1, 0, 0, 0, 0],
+    )
+    (t,) = simulate(b, 0, 7, cfg(
+        costs=costs, stop_atr=2.0, take_profit_atr=4.0,
+        break_even_trigger_atr=2.0, break_even_offset_atr=0.0,
+    )).trades
+    assert (t.side, t.reason, t.exit_bar) == (-1, "stop_loss", 3)
+    assert t.exit_price < t.entry_price
+    assert t.net == pytest.approx(0.0, abs=1e-9)
+
+
+def test_break_even_does_not_move_the_stop_before_the_trigger():
+    # Bar 2's high (102.0) is just below the 102.05 trigger; its low is below where break-even would
+    # be, but above the original 98.05 stop, so the trade must stay open until the signal exit.
+    costs = Costs(fee_maker_bps=2.0, fee_taker_bps=10.0, slippage_bps=5.0)
+    b = bars(
+        opens=[100.0, 100.0, 101.0, 101.0, 101.0, 100.0, 100.0],
+        highs=[100.0, 101.0, 102.0, 101.0, 101.0, 100.0, 100.0],
+        lows=[100.0, 99.8, 99.5, 99.5, 101.0, 100.0, 100.0],
+        closes=[100.0, 100.5, 100.5, 100.5, 101.0, 100.0, 100.0],
+        side=[1, 1, 1, 0, 0, 0, 0],
+    )
+    (t,) = simulate(b, 0, 7, cfg(
+        costs=costs, stop_atr=2.0, take_profit_atr=4.0,
+        break_even_trigger_atr=2.0, break_even_offset_atr=0.0,
+    )).trades
+    assert (t.reason, t.exit_bar) == ("signal", 4)
+
+
+def test_break_even_offset_adds_a_further_profit_cushion():
+    costs = Costs(fee_maker_bps=2.0, fee_taker_bps=10.0, slippage_bps=5.0)
+    b = bars(
+        opens=[100.0, 100.0, 101.0, 101.5, 100.0, 100.0, 100.0],
+        highs=[100.0, 101.0, 102.5, 101.6, 100.0, 100.0, 100.0],
+        lows=[100.0, 99.8, 100.8, 99.8, 100.0, 100.0, 100.0],
+        closes=[100.0, 100.5, 102.0, 99.9, 100.0, 100.0, 100.0],
+        side=[1, 1, 1, 0, 0, 0, 0],
+    )
+    (t,) = simulate(b, 0, 7, cfg(
+        costs=costs, stop_atr=2.0, take_profit_atr=4.0,
+        break_even_trigger_atr=2.0, break_even_offset_atr=0.1,
+    )).trades
+    slip, fee = 5.0 * 1e-4, 10.0 * 1e-4
+    expected = t.qty * 0.1 * 1.0 * (1.0 - slip) * (1.0 - fee)
+    assert (t.reason, t.exit_bar) == ("stop_loss", 3)
+    assert t.net == pytest.approx(expected, rel=1e-9)
+
+
+def test_break_even_gap_through_the_stop_fills_at_the_open():
+    costs = Costs(fee_maker_bps=2.0, fee_taker_bps=10.0, slippage_bps=5.0)
+    b = bars(
+        opens=[100.0, 100.0, 101.0, 99.0, 100.0, 100.0, 100.0],
+        highs=[100.0, 101.0, 102.5, 99.5, 100.0, 100.0, 100.0],
+        lows=[100.0, 99.8, 100.8, 98.9, 100.0, 100.0, 100.0],
+        closes=[100.0, 100.5, 102.0, 99.0, 100.0, 100.0, 100.0],
+        side=[1, 1, 1, 0, 0, 0, 0],
+    )
+    (t,) = simulate(b, 0, 7, cfg(
+        costs=costs, stop_atr=2.0, take_profit_atr=4.0,
+        break_even_trigger_atr=2.0, break_even_offset_atr=0.0,
+    )).trades
+    assert (t.reason, t.exit_bar) == ("stop_loss", 3)
+    assert t.exit_price == pytest.approx(99.0 * (1.0 - 5.0 * 1e-4))
+    assert t.net < 0
+
+
 def test_non_positive_stop_is_reported_apart_from_the_minimum_lot():
     b = bars(opens=flat(), highs=flat(), lows=flat(), closes=flat(), side=[1, 0, 0, 0, 0, 0], atr=60.0)
     r = simulate(b, 0, 6, cfg())

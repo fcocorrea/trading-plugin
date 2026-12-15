@@ -222,6 +222,15 @@ def test_enabled_trade_overlay_is_refused_not_ignored(planted):
         run_backtest(_experiment(planted), draws=5, progress=quiet)
 
 
+def test_enabled_break_even_is_simulated(planted):
+    _risk_profile(planted, edit=lambda d: d["trade_management"]["break_even"].update(
+        enabled=True, trigger_atr=1.0, offset_atr=0.0))
+    exp_dir = _experiment(planted)
+    report = run_backtest(exp_dir, draws=10, progress=quiet)
+    assert report.result["summary"]["n_trades"] > 0
+    assert _rows(exp_dir)[0]["status"] == "ok"
+
+
 def test_signal_that_reads_the_future_is_refused(planted):
     with pytest.raises(LookAheadError):
         run_backtest(_experiment(planted, strategy=LOOKAHEAD_STRATEGY), draws=5, progress=quiet)

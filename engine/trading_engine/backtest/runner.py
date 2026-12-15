@@ -30,7 +30,7 @@ from .simulator import Bars, ContractSpec, Costs, LadderLevel, SimConfig
 
 STRATEGY_FILE = "strategy.py"
 STATE_SPACE_SIDES = {"long_only": (0, 1), "short_only": (-1, 0), "long_short": (-1, 0, 1)}
-OVERLAYS = ("trailing_stop", "break_even", "partial_closes")
+OVERLAYS = ("trailing_stop", "partial_closes")
 STOP_ACTIONS = ("stop_new", "unwind", "terminate")
 SPEC_FIELDS = ("contract_size", "min_lot", "lot_step", "max_lot")
 IDENTITY_SECTIONS = ("setup_version", "universe", "decision", "labels", "features", "evaluation", "costs", "mapping")
@@ -110,6 +110,8 @@ def _sim_config(setup: dict, profile: RiskProfile, symbol: str) -> tuple[SimConf
     ladder = tuple(LadderLevel(level["drawdown_pct"] / 100.0, level["action"])
                    for level in profile.kill_switch["drawdown_ladder"])
     streak = profile.kill_switch["consecutive_losses"]
+    break_even = profile.management.get("break_even") or {}
+    be_enabled = bool(break_even.get("enabled"))
     cfg = SimConfig(
         initial_equity=profile.initial_balance_usd,
         risk_per_trade=profile.risk_per_trade_pct / 100.0,
@@ -122,6 +124,8 @@ def _sim_config(setup: dict, profile: RiskProfile, symbol: str) -> tuple[SimConf
         loss_streak=int(streak["losses"]),
         pause_us=int(profile.pause.total_seconds() * 1_000_000),
         ladder=ladder,
+        break_even_trigger_atr=float(break_even["trigger_atr"]) if be_enabled else None,
+        break_even_offset_atr=float(break_even.get("offset_atr", 0.0)) if be_enabled else 0.0,
     )
     return cfg, warnings
 

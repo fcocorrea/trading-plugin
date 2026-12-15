@@ -77,7 +77,7 @@ trade_management:
   break_even:
     enabled: false
     trigger_atr: 1.0                # once price moved this far in favor...
-    offset_atr: 0.1                 # ...the stop moves to entry plus this offset (covers costs)
+    offset_atr: 0.1                 # ...the stop moves to the cost-covering level plus this ATR cushion
   partial_closes:                   # scale-out (19_risk_management/03, section 5)
     enabled: false
     levels:                         # close part of the position at each reward/risk level

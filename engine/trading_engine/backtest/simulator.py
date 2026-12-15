@@ -14,6 +14,10 @@ fills against ml4t-backtest.
 Costs: market orders (entries, signal exits, stops) pay the taker fee and adverse slippage; a
 take-profit is a resting limit order and pays the maker fee without slippage. PnL is in the quote
 currency, treated as the account currency.
+
+Break-even (when `break_even_trigger_atr` is set): once price reaches the trigger in favour, the
+stop moves from the next bar (never intrabar) to the smallest raw level whose market exit covers
+the entry fee, the exit taker fee and slippage, plus `break_even_offset_atr` ATR of cushion.
 """
 from __future__ import annotations
 
@@ -74,6 +78,8 @@ class SimConfig:
     loss_streak: int
     pause_us: int
     ladder: tuple[LadderLevel, ...]
+    break_even_trigger_atr: float | None = None   # None = overlay disabled
+    break_even_offset_atr: float = 0.0            # extra cushion beyond the cost-covering stop
 
     def with_costs(self, costs: Costs) -> "SimConfig":
         return replace(self, costs=costs)
@@ -130,6 +136,9 @@ class _Position:
     entry_bar: int
     entry_fee: float
     entry_slippage: float
+    break_even_trigger: float | None = None
+    break_even_stop: float | None = None
+    break_even_done: bool = False
 
 
 def barrier_fill(side: int, open_: float, high: float, low: float, stop: float, target: float):
@@ -153,6 +162,23 @@ def barrier_fill(side: int, open_: float, high: float, low: float, stop: float, 
     if low <= target:
         return target, "take_profit"
     return None
+
+
+def break_even_stop_price(side: int, entry_price: float, qty: float, entry_fee: float,
+                          atr: float, cfg: SimConfig) -> float:
+    """Raw stop price whose market exit leaves zero net PnL: it covers the entry fee already paid,
+    the exit taker fee and the adverse slippage on both fills. `offset_atr` adds a further cushion
+    in the favourable direction. For a long the exit sells at stop*(1-slip); for a short it buys
+    back at stop*(1+slip)."""
+    if qty <= 0:
+        return entry_price
+    fee = cfg.costs.fee_taker_bps * BPS
+    slip = cfg.costs.slippage_bps * BPS
+    if side > 0:
+        raw = (entry_price + entry_fee / qty) / ((1.0 - fee) * (1.0 - slip))
+        return raw + cfg.break_even_offset_atr * atr
+    raw = (entry_price - entry_fee / qty) / ((1.0 + fee) * (1.0 + slip))
+    return raw - cfg.break_even_offset_atr * atr
 
 
 def position_quantity(equity: float, price: float, stop: float, risk_fraction: float, cfg: SimConfig) -> float:
@@ -246,8 +272,13 @@ def simulate(bars: Bars, lo: int, hi: int, cfg: SimConfig) -> SimResult:
                 elif qty > 0:
                     fee = qty * price * costs.fee_taker_bps * BPS
                     cash -= fee
+                    be_trigger = None
+                    be_stop = None
+                    if cfg.break_even_trigger_atr is not None:
+                        be_trigger = price + target * cfg.break_even_trigger_atr * atr
+                        be_stop = break_even_stop_price(target, price, qty, fee, atr, cfg)
                     pos = _Position(target, qty, price, stop, price + target * cfg.take_profit_atr * atr, j,
-                                    fee, qty * abs(price - open_))
+                                    fee, qty * abs(price - open_), be_trigger, be_stop, False)
                 else:
                     skipped += 1
         if pos is not None:
@@ -256,6 +287,17 @@ def simulate(bars: Bars, lo: int, hi: int, cfg: SimConfig) -> SimResult:
                 price, reason = fill
                 cash += realize(pos, price, reason, j, market=reason == "stop_loss")
                 pos = None
+        # Break-even is updated from the bar's extreme and applies from the next bar, never intrabar,
+        # so an unknown OHLC path order cannot be used to favour the position. If the original stop or
+        # the target was touched on this bar, the barrier block above already settled the trade.
+        if (pos is not None and not pos.break_even_done and pos.break_even_trigger is not None
+                and pos.break_even_stop is not None):
+            if pos.side > 0 and high >= pos.break_even_trigger:
+                pos.stop = max(pos.stop, pos.break_even_stop)
+                pos.break_even_done = True
+            elif pos.side < 0 and low <= pos.break_even_trigger:
+                pos.stop = min(pos.stop, pos.break_even_stop)
+                pos.break_even_done = True
         if pos is not None and j == hi - 1:
             cash += realize(pos, close, "window_end", j, market=True)
             pos = None

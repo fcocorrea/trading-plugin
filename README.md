@@ -44,10 +44,10 @@ Un laboratorio de investigación multimercado para **Claude Code y OpenCode**, c
 | Grabador de bookTicker en vivo (`record`) | implementado, no probado contra la red |
 | Mercado de perpetuos cripto (reglas de comisiones) | implementado; funding no modelado |
 | Código de referencia del libro (`ml4t-ref`, `ml4t-code-scout`) | implementado |
-| Perfil de riesgo personal (`risk_profile.yaml`, `check-risk`) | implementado; `backtest` aplica el tamaño, el stop y el take-profit en ATR, la pausa por racha y la escalera de drawdown (trailing, break-even y cierres parciales aún no) |
+| Perfil de riesgo personal (`risk_profile.yaml`, `check-risk`) | implementado; `backtest` aplica el tamaño, el stop, el take-profit y el break-even en ATR, la pausa por racha y la escalera de drawdown (trailing y cierres parciales aún no) |
 | Runner fase 1: barras de tiempo, features con chequeo de look-ahead, labels, modelos walk-forward, rank IC con HAC (`run`) | implementado, probado con datos sintéticos |
 | Registro de corridas (`run_log/`: SQLite + predicciones, direccionado por contenido) | implementado |
-| Backtest de estrategias basadas en reglas (`backtest`): simulación por barras con costos, perfil de riesgo, barrido de costos, líneas base y Deflated Sharpe acumulado entre experimentos | implementado, probado con datos sintéticos; un símbolo por experimento; sin trailing, break-even ni cierres parciales; funding no modelado |
+| Backtest de estrategias basadas en reglas (`backtest`): simulación por barras con costos, perfil de riesgo, barrido de costos, líneas base y Deflated Sharpe acumulado entre experimentos | implementado, probado con datos sintéticos; un símbolo por experimento; sin trailing ni cierres parciales; break-even simulado cubriendo costos; funding no modelado |
 | Runner fase 2: simulación de las predicciones de los modelos de `run` | **pendiente** |
 | Barras de ticks, de volumen y de dólares; ejecución `next_quote` | **pendiente** |
 | `compare` | **pendiente** |
@@ -419,7 +419,7 @@ La tolerancia al riesgo es personal, así que las reglas viven en el `risk_profi
 
 - Sizing fraccional fijo: como máximo 1% del capital en riesgo por trade, 3% entre todos los trades abiertos, y una posición de como máximo 25% del capital.
 - Kill switch: pausa de 2 horas tras 3 trades perdedores consecutivos en todo el portafolio, más una escalera de drawdown gradual (5/10/15/20/30%).
-- Stop-loss, take-profit, trailing stop, break-even y cierres parciales configurables, calibrados antes de evaluar. `backtest` simula hoy el stop y el take-profit; si activas trailing, break-even o cierres parciales, se niega a correr hasta que existan.
+- Stop-loss, take-profit, trailing stop, break-even y cierres parciales configurables, calibrados antes de evaluar. `backtest` simula el stop, el take-profit y el break-even (el stop se mueve, desde la barra siguiente al trigger, al nivel mínimo que cubre comisiones y slippage más el colchón `offset_atr`); si activas trailing o cierres parciales, se niega a correr hasta que existan.
 - Relación beneficio/riesgo entre 1,5 y 3; toda distancia en múltiplos de ATR, nunca en unidades de precio.
 - Cuenta simulada de 10.000 USC (100 USD), independiente de cualquier broker o plataforma. Las condiciones del broker las aporta el usuario.
 - Las señales se investigan con volumen real, que es lo que muestra la convicción de un movimiento. El volumen de ticks solo se usa si ninguna fuente puede entregar volumen real y tú lo autorizas.
@@ -455,4 +455,4 @@ Lee `content/skills/add-source` y `content/skills/market-profiles` (o los skills
 - El funding de los perpetuos no está modelado: `check-experiment` lo advierte, y los resultados deben decir que lo excluyen.
 - Las barras de ticks, de volumen y de dólares, y la ejecución `next_quote`, aún no existen: solo hay barras de tiempo.
 - El take-profit se llena cuando el precio toca el objetivo (no se modela la posición en la cola de la orden límite), lo que favorece el resultado; `backtest` lo advierte en cada informe.
-- `run` (fase 1) mide diagnósticos de modelo y de señal, sin simular estrategia. `backtest` simula reglas (`strategy.py`) y no simula trailing stop, break-even ni cierres parciales (se niega a correr si el perfil de riesgo los activa), ni más de un símbolo por experimento. Resuelve el orden de stop y objetivo dentro de una barra asumiendo el peor caso (stop primero).
+- `run` (fase 1) mide diagnósticos de modelo y de señal, sin simular estrategia. `backtest` simula reglas (`strategy.py`) y no simula trailing stop ni cierres parciales (se niega a correr si el perfil de riesgo los activa), ni más de un símbolo por experimento. El break-even sí se simula: al alcanzar `trigger_atr` a favor, el stop pasa desde la barra siguiente al nivel que cubre costos más `offset_atr`, sin asumir orden intrabar. Resuelve el orden de stop y objetivo dentro de una barra asumiendo el peor caso (stop primero).
