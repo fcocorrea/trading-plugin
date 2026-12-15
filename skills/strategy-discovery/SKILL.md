@@ -156,8 +156,8 @@ Before proposing anything, read every `experiments/*/strategy.md` of the workspa
    - Trials accumulate by themselves: every backtest logged in any experiment of the workspace on the same symbol and an overlapping period counts for the Deflated Sharpe, including discarded ones. Any change to `strategy.py` is a new trial.
 9. **Judge** with the criterion below.
 10. **Review.** The `bias-reviewer` agent reviews any strategy before it is called profitable; the `results-analyst` agent interprets the numbers.
-11. **Document.** Complete the conclusions in `strategy.md` and set its status, also when it is rejected. Rejections are information for the next run.
-12. **Repeat or stop.** If it is not profitable, go back to step 1 with a different strategy. Stop at the first profitable one, or when the budget is spent: 8 strategies per run unless the user sets another number. Then report honestly.
+11. **Document.** Complete the conclusions in `strategy.md` and set its status, also when it is rejected. Rejections are information for the next run. Then add the strategy to `strategy-results.md` (section below).
+12. **Repeat or stop.** If it is not profitable, go back to step 1 with a different strategy. Stop at the first profitable one, or when the budget is spent: 8 strategies per run unless the user sets another number. Then refresh the conclusions of `strategy-results.md`, commit it as described below and report honestly.
 
 ## Profitable means (on the validation windows, never the holdout)
 
@@ -206,6 +206,28 @@ How it fails (failure modes of the strategy map).
 ## Conclusions   <!-- written when the run ends -->
 Metrics per fold, trades, costs, break-even cost, skipped signals, accumulated trials, Deflated Sharpe, comparison with the baselines, verdict and what was learned. Say that results exclude funding, which spread was used, and whether volume was real or ticks.
 ```
+
+## `strategy-results.md`
+
+One consolidated document at the root of the workspace with the results of every strategy of every run. `strategy.md` keeps the detail of one strategy; this document is where they are compared. Every run of `/trading:discover` leaves it up to date, also when no strategy is profitable. Template, column order and rules: `references/strategy-results-template.md`.
+
+Structure: three numbered sections, then annexes.
+1. **Resultados**: a single table with all the strategies, not split by round or run, with the extra column `Rentabilidad anual` (the net return projected to one year).
+2. **Detalle de las estrategias**: one entry per strategy with the name as title, asset, timeframe and description of the rule.
+3. **Conclusiones**: the verdict, the best strategies found (profitable and passing the tests, or with a positive net return but an inconclusive result), the reading of the best candidate and the cross-cutting findings.
+- Annexes: evaluation setup and criteria, review of the strongest candidate, limitations, pending work.
+
+Rules:
+- Update the existing document: add rows, details and conclusions; do not regenerate it. If it does not exist, create it from the template.
+- Figures come from the `run_log/` of each experiment and the backtest output, never from memory. Compute the annualized return with a script, as the template says.
+- Never present a strategy that failed a criterion as profitable. When none passes all of them, say so in the first lines and in section 3.
+
+**Commit.** Commit this document, and only this document, on the branch `strategy-results` of the plugin repository, as `docs/strategy-results.md`. Never on `main` or on the branch that is checked out. Do it once, when the run ends:
+1. `git -C "${CLAUDE_PLUGIN_ROOT}" rev-parse --is-inside-work-tree` must succeed and the repository must be the plugin's own checkout. If it is not (an installed copy of the plugin, for example), do not initialize a repository or commit anywhere else: tell the user that the document was updated but not committed, and why.
+2. Check out the branch in a temporary worktree outside the repository so the working tree and the current branch stay as they are: `git -C "${CLAUDE_PLUGIN_ROOT}" worktree add <temp dir> strategy-results`. If the branch only exists on the remote, use `-b strategy-results origin/strategy-results`; if it exists nowhere, create it from `origin/main` with `-b strategy-results <temp dir> origin/main`.
+3. Copy `strategy-results.md` to `<temp dir>/docs/strategy-results.md`, `git add` that file alone and commit it. The message is one imperative line that says what changed (`Add strategies 21 to 24 to the results document`), and names any earlier figure that was corrected.
+4. Remove the worktree with `git -C "${CLAUDE_PLUGIN_ROOT}" worktree remove <temp dir>`.
+5. Do not push. Say the commit hash and ask the user whether to push `strategy-results`.
 
 ## Never
 

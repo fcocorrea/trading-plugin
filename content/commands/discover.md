@@ -15,5 +15,6 @@ Follow the `strategy-discovery` skill end to end. The arguments are preferences,
 4. Ask the user for the contract specification of the symbol (contract size, minimum lot, lot step, maximum lot, leverage if used) when the risk profile lacks it. Never assume it or fill it from memory.
 5. Judge only with the skill's profitability criteria on the validation windows, cut the number of trials honestly and have `bias-reviewer` review the candidate and `results-analyst` interpret the numbers before calling anything profitable.
 6. Repeat with a different strategy while the result is not profitable and the budget is not spent (8 strategies unless the user sets another number), then report the outcome as is, including "no profitable strategy found".
+7. Document every strategy, rejected ones included, in `strategy-results.md` at the workspace root as the skill's `strategy-results.md` section and `references/strategy-results-template.md` say. When the run ends, commit that file on the `strategy-results` branch of the plugin repository and ask before pushing.
 
 Never read the sealed holdout. Offer it once, only if the user asks and the pipeline is frozen.
