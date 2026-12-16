@@ -1,0 +1,95 @@
+strategy_id: gold_keltner_breakout_trend_4h
+setup_version: v1
+strategy_map:
+  family: price_based
+  edge_source: flow_predictability
+  pnl_decomposition:
+  - price_pnl
+  - fees
+  - slippage
+  failure_modes:
+  - False breakouts in range-bound or corrective markets slip back below EMA10 and pay repeated small losses.
+  - The EMA10 middle exit can be whipsawed by normal noise in a strong trend, cutting a winner early and re-entering higher.
+  - Dukascopy activity volume is an OTC feed proxy, not real traded size, so the participation filter may be distorted.
+universe:
+  symbols:
+  - XAUUSDc
+  market: otc_cfd
+  requires:
+  - trades
+  - volume_ticks
+  eligibility_rule: XAUUSDc is eligible at every closed 4h bar whose validated day is in the manifest, whose
+    bar carried positive activity volume, and whose close timestamp falls inside the OTC CFD session (Sunday
+    22:00 UTC to Friday 21:00 UTC, daily break 21:00-22:00 UTC); entries fill at the next bar open.
+decision:
+  cadence: 4h
+  bar_type: time
+  snapshot: bar_close
+  execution_delay: next_bar_open
+mapping:
+  position_state_space: long_only
+  entry_logic: threshold
+  sizing: fixed_fractional
+constraints: {}
+costs:
+  fee_maker_bps: 0.5
+  fee_taker_bps: 0.5
+  slippage_model: estimated_half_spread
+  slippage_bps: 0.5
+  sensitivity_bps:
+  - 0
+  - 0.5
+  - 1
+  - 2
+  - 5
+  - 10
+  - 20
+  funding_modeled: false
+labels:
+  - name: fwd_ret_24h
+    horizon: 24h
+    target: return
+    primary: true
+features:
+  families:
+    - name: keltner_breakout
+      role: signal
+      hypothesis: A close above the EMA10 plus 1.2 ATR10 Keltner upper band, scaled by ATR, marks
+        a volatility-adjusted breakout from the recent mean; the return below the EMA10 middle line
+        marks the trend losing its short-term average.
+      inputs:
+        - trades
+      lookback: 36
+      lag: 0
+      failure_mode: In ranges the close oscillates around the band and the latch flips on and off
+        with small losses; the EMA10 exit can be whipsawed by noise in a trend.
+    - name: volume_participation
+      role: signal
+      hypothesis: The 3-bar vs 24-bar activity volume ratio at or above 1.0 says the breakout is
+        carried by participation above its recent norm rather than a thin print.
+      inputs:
+        - trades
+        - volume
+      lookback: 48
+      lag: 0
+      failure_mode: Activity volume is a feed proxy and high ratios can be climaxes that reverse
+        instead of confirming continuation.
+metrics:
+  selection: rank_ic
+  report:
+    - rank_ic
+    - ic_ir
+    - net_sharpe
+    - deflated_sharpe
+    - max_drawdown
+    - turnover
+    - break_even_cost_bps
+evaluation:
+  protocol: walk_forward
+  n_splits: 30
+  train_size: 180D
+  val_size: 30D
+  data_start: '2022-09-01'
+  holdout:
+    start: '2026-09-01'
+    end: '2026-12-15'

@@ -1,0 +1,95 @@
+strategy_id: gold_hma_trend_volume_4h
+setup_version: v1
+strategy_map:
+  family: price_based
+  edge_source: flow_predictability
+  pnl_decomposition:
+  - price_pnl
+  - fees
+  - slippage
+  failure_modes:
+  - In range-bound or corrective markets the low-lag HMA whipsaws around price, latching on and off and paying small losses.
+  - The HMA exit can cut a winner early on noise and re-enter higher.
+  - Dukascopy activity volume is an OTC feed proxy, not real traded size, so the participation filter may be distorted.
+universe:
+  symbols:
+  - XAUUSDc
+  market: otc_cfd
+  requires:
+  - trades
+  - volume_ticks
+  eligibility_rule: XAUUSDc is eligible at every closed 4h bar whose validated day is in the manifest, whose
+    bar carried positive activity volume, and whose close timestamp falls inside the OTC CFD session (Sunday
+    22:00 UTC to Friday 21:00 UTC, daily break 21:00-22:00 UTC); entries fill at the next bar open.
+decision:
+  cadence: 4h
+  bar_type: time
+  snapshot: bar_close
+  execution_delay: next_bar_open
+mapping:
+  position_state_space: long_only
+  entry_logic: threshold
+  sizing: fixed_fractional
+constraints: {}
+costs:
+  fee_maker_bps: 0.5
+  fee_taker_bps: 0.5
+  slippage_model: estimated_half_spread
+  slippage_bps: 0.5
+  sensitivity_bps:
+  - 0
+  - 0.5
+  - 1
+  - 2
+  - 5
+  - 10
+  - 20
+  funding_modeled: false
+labels:
+  - name: fwd_ret_24h
+    horizon: 24h
+    target: return
+    primary: true
+features:
+  families:
+    - name: hma_trend
+      role: signal
+      hypothesis: A close above the 24-traded-bar Hull Moving Average with a positive 6-bar HMA
+        slope identifies a low-lag rising trend; the distance and slope replace a static moving
+        average level.
+      inputs:
+        - trades
+      lookback: 48
+      lag: 0
+      failure_mode: The low-lag HMA whipsaws around price in ranges, latching on and off; the exit
+        can cut a winner early on noise.
+    - name: volume_participation
+      role: signal
+      hypothesis: The 3-bar vs 24-bar activity volume ratio at or above 1.0 says the move is carried
+        by participation above its recent norm rather than a thin print.
+      inputs:
+        - trades
+        - volume
+      lookback: 48
+      lag: 0
+      failure_mode: Activity volume is a feed proxy and high ratios can be climaxes that reverse
+        instead of confirming continuation.
+metrics:
+  selection: rank_ic
+  report:
+    - rank_ic
+    - ic_ir
+    - net_sharpe
+    - deflated_sharpe
+    - max_drawdown
+    - turnover
+    - break_even_cost_bps
+evaluation:
+  protocol: walk_forward
+  n_splits: 30
+  train_size: 180D
+  val_size: 30D
+  data_start: '2022-09-01'
+  holdout:
+    start: '2026-09-01'
+    end: '2026-12-15'

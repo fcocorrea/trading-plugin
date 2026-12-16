@@ -1,10 +1,10 @@
 # Resultados del descubrimiento de estrategias
 
-Resumen de las 36 estrategias evaluadas hasta el 2026-12-15 con el flujo `/trading:discover` del plugin, sobre BTCUSDT y LINKUSDT perpetuos (Binance USD-M). Es investigación y simulación, no una recomendación de inversión. **Ninguna estrategia cumplió los criterios de rentabilidad.** Tres quedaron inconclusas con 6 de 7 criterios (20, 23 y 25) y todas fallan el mismo: el Deflated Sharpe. La ronda nueva sobre LINKUSDT (29 a 36) no añadió ninguna rentable: la mejor, la 32, quedó en +2,03% neto pero falla tres criterios.
+Resumen de las 44 estrategias evaluadas hasta el 2026-12-16 con el flujo `/trading:discover` del plugin, sobre BTCUSDT y LINKUSDT perpetuos (Binance USD-M) y oro OTC XAUUSDc (Dukascopy 1m). Es investigación y simulación, no una recomendación de inversión. **Ninguna estrategia cumplió los criterios de rentabilidad.** En BTC/LINK tres quedaron inconclusas con 6 de 7 criterios (20, 23 y 25) y todas fallan el mismo: el Deflated Sharpe; la ronda LINKUSDT (29 a 36) no añadió ninguna rentable. En la ronda nueva de oro (37 a 44, 900 días de validación) la mejor, la 44 (`gold_hma_trend_volume_4h`), queda **inconclusa con 6 de 7 criterios**: +8,06% neto, 214 trades, 22/30 ventanas positivas, break-even 10,4x, percentil aleatorio 98%, pero Deflated Sharpe 0,940 < 0,95; la 40 (`gold_rolling_vwap_trend_4h`) pasa 5 de 7 (+10,86% neto, 19/30 ventanas, DSR 0,881, aleatorio 88%). Ninguna es rentable según los criterios.
 
-Los experimentos completos (reglas, features, tests, conclusiones y registro de ejecuciones) viven en los workspaces locales de investigación: `C:\trading-lab\experiments\<nombre>` para las estrategias 1 a 28 y `C:\Users\franc\OneDrive\Escritorio\Proyectos\Trading\trading-lab\experiments\<nombre>` para las estrategias 29 a 36. No están en este repositorio. Este documento recoge sus cifras y conclusiones. La metodología de evaluación y los criterios de rentabilidad están en el [Anexo A](#anexo-a-cómo-se-evaluó).
+Los experimentos completos (reglas, features, tests, conclusiones y registro de ejecuciones) viven en los workspaces locales de investigación: `C:\trading-lab\experiments\<nombre>` para las estrategias 1 a 28 y `C:\Users\franc\OneDrive\Escritorio\Proyectos\Trading\trading-lab\experiments\<nombre>` para las estrategias 29 a 44. No están en este repositorio. Este documento recoge sus cifras y conclusiones. La metodología de evaluación y los criterios de rentabilidad están en el [Anexo A](#anexo-a-cómo-se-evaluó).
 
-## 1. Resultados de las 36 estrategias
+## 1. Resultados de las 44 estrategias
 
 | # | Estrategia | TF | Ventanas | Trades | Neto | Rentabilidad anual | Break-even | Folds + | Aleatorio | DSR | IC (t) | Estado |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -45,6 +45,14 @@ Los experimentos completos (reglas, features, tests, conclusiones y registro de 
 | 34 | `emv_trend_ease_4h` | 4h | 6 | 106 | -2,25% | -3,88% | 2,41 bps | 2/6 | 39% | 0,000 | +0,074 (1,48) | rechazada |
 | 35 | `psar_daily_trend_volume_4h` | 4h | 6 | 101 | -10,92% | -18,21% | 0 bps | 2/6 | 2% | 0,000 | +0,014 (0,48) | rechazada |
 | 36 | `mfi_daily_flow_regime_4h` | 4h | 6 | 108 | -10,45% | -17,46% | 0 bps | 1/6 | 4% | 0,000 | +0,119 (3,31) | rechazada |
+| 37 | `gold_regression_trend_volume_4h` | 4h | 30 | 161 | -1,24% | -0,51% | 0 bps | 11/30 | 5% | 0,269 | -0,011 (-0,35) | rechazada |
+| 38 | `gold_rsi_pullback_uptrend_1h` | 1h | 30 | 208 | -1,27% | -0,52% | 0 bps | 9/30 | 14% | 0,114 | -0,123 (-5,64) | rechazada |
+| 39 | `gold_keltner_breakout_trend_4h` | 4h | 30 | 163 | +5,99% | +2,39% | 10,31 bps (10,3x) | 17/30 | 74% | 0,862 | +0,022 (0,72) | inconclusa |
+| 40 | `gold_rolling_vwap_trend_4h` | 4h | 30 | 246 | +10,86% | +4,27% | 12,30 bps (12,3x) | 19/30 | 88% | 0,881 | +0,038 (0,93) | inconclusa |
+| 41 | `gold_bollinger_dollar_driver_4h` | 4h | 30 | 157 | +4,07% | +1,63% | 8,45 bps (8,5x) | 15/30 | 55% | 0,310 | +0,024 (0,65) | inconclusa |
+| 42 | `gold_ichimoku_cloud_trend_4h` | 4h | 30 | 237 | +7,64% | +3,03% | 10,10 bps (10,1x) | 16/30 | 52% | 0,659 | +0,069 (1,93) | inconclusa |
+| 43 | `gold_bollinger_rebound_reversion_4h` | 4h | 30 | 166 | +2,37% | +0,96% | 4,49 bps (4,5x) | 18/30 | 84% | 0,085 | +0,000 (0,01) | inconclusa |
+| 44 | `gold_hma_trend_volume_4h` | 4h | 30 | 214 | +8,06% | +3,19% | 10,41 bps (10,4x) | 22/30 | 98% | 0,940 | +0,074 (2,30) | inconclusa |
 
 - **TF** es la temporalidad de las barras. **Ventanas** son las ventanas de validación: en las estrategias 1 a 28 son de 30 días (4 son 120 días, 10 son 300 días y 30 son 900 días); en las estrategias 29 a 36 son 6 ventanas de 35 días = 210 días (2026-02-03 a 2026-08-31) sobre LINKUSDT.
 - **Neto** es el retorno neto de costos compuesto sobre todas las ventanas.
@@ -56,13 +64,14 @@ Los experimentos completos (reglas, features, tests, conclusiones y registro de 
 - **IC (t)** es el IC de rangos del ridge de línea base (diagnóstico de señal con intervalo HAC). `n/d` indica que el valor no está recogido en este documento.
 - Las estrategias 29 a 36 usan velas de 4h con una vista de 1d (cerrada o en formación según la regla) sobre LINKUSDT perpetuo; costos maker 2 / taker 5 bps más 1,0 bps de half spread estimado por fill, stop 2 ATR, objetivo 4 ATR y break-even a 2 ATR que cubre costos (perfil de riesgo del 2026-12-14); el funding no se modela y los resultados lo excluyen. El IC (t) de esas filas es el IC de rangos del ridge de línea base sobre `fwd_ret_24h` con período semanal (31 períodos), no el de una feature individual.
 - Las 16 estrategias previas del workspace LINKUSDT (8 de 1h el 2026-12-13 y 8 de 4h el 2026-12-14) están documentadas en `DISCOVERY_RUN_2026-12-13.md` y `DISCOVERY_RUN_2026-12-14.md` de ese workspace y no se duplican en esta tabla.
+- Las estrategias 37 a 44 son la ronda de oro XAUUSDc (OTC CFD, bróker Exness cuenta Cent; datos Dukascopy XAUUSD de 1 minuto en velas de 4h; la 38 en 1h; la 41 usa EURUSDc solo como contexto cross-asset). Tienen 30 ventanas de validación de 30 días = 900 días (2024-03-15 a 2026-08-31), datos desde 2022-09-01 y holdout [2026-09-01, 2026-12-15) sellado y nunca leído. Volumen: proxy de actividad/ticks (`volume_ticks`) autorizado por el usuario (el oro OTC no tiene volumen real gratuito); costos maker 0,5 / taker 0,5 bps más 0,5 bps de half spread estimado por fill, stop 2 ATR, objetivo 4 ATR, break-even a 2 ATR, cuenta 22.484,66 USC = 224,85 USD, contrato 1,0 oz/lote, lote mínimo 0,01; swaps no modelados y excluidos. El DSR de las filas 37 a 44 usa los trials registrados en ese momento (37: 1; 38: 2; 39: 3; 40: 4; 41: 5; 42: 6; 43: 7; 44: 8 backtests de oro). El IC (t) de esas filas es el del último run de ridge de línea base tras corregir `features.py` (se eliminó la columna de timestamp que se había colado como feature en los primeros runs de 37 a 40; los backtests no cambiaron). Estado: rechazada si el neto es negativo con >=100 trades; inconclusa si el neto es positivo pero falla algún criterio. Las estrategias 43 y 44 se preseleccionaron con simulaciones en el período pre-validación [2020-01-01, 2024-03-15) sin leer ventanas de validación; esa búsqueda extra se declara en su `research.md` y NO está contada en el DSR del motor, por lo que su DSR es optimista.
 
 - En las estrategias 21 a 28 (ronda 4, estrategias nuevas sobre los 3 años completos) el neto de las primeras 20 ventanas y el de las últimas 10 son, respectivamente: 21, -1,17% y -3,57%; 22, +1,45% y +1,72%; 23, +7,78% y +2,00%; 24, +0,01% y -3,77%; 25, +3,79% y +2,81%; 26, -2,42% y -0,83%; 27, +6,19% y +0,28%; 28, +7,33% y -3,68%. Las 30 ventanas son las mismas que usaron las estrategias 17 a 20; las 10 últimas ya las habían visto las rondas 2 y 3.
 - En las estrategias 17 a 20 (re-test de ~3 años con las reglas de 14, 16, 10 y 11) el neto de las primeras 20 ventanas, que ninguna estrategia del workspace había visto, y el de las últimas 10 son, respectivamente: 17, -1,20% y +1,29%; 18, -13,07% y +1,90%; 19, +8,41% y +1,06%; 20, +11,93% y -0,22%.
 
 ## 2. Detalle de las estrategias
 
-Las estrategias 1 a 28 operan BTCUSDT perpetuo (Binance USD-M) y salen con stop de 2 ATR y objetivo de 3 ATR, más un tiempo máximo de permanencia propio de cada regla; las 29 a 36 operan LINKUSDT perpetuo (Binance USD-M) con stop de 2 ATR, objetivo de 4 ATR y break-even a 2 ATR que cubre costos. El identificador `run` permite ubicar cada resultado en el registro del experimento.
+Las estrategias 1 a 28 operan BTCUSDT perpetuo (Binance USD-M) y salen con stop de 2 ATR y objetivo de 3 ATR, más un tiempo máximo de permanencia propio de cada regla; las 29 a 36 operan LINKUSDT perpetuo (Binance USD-M) con stop de 2 ATR, objetivo de 4 ATR y break-even a 2 ATR que cubre costos; las 37 a 44 operan XAUUSDc OTC (Dukascopy 1m) con stop 2 ATR, objetivo 4 ATR, break-even 2 ATR, costos maker 0,5 / taker 0,5 bps + 0,5 bps half spread estimado y volumen proxy de ticks. El identificador `run` permite ubicar cada resultado en el registro del experimento.
 
 ### 1. `trend_pullback_dry_volume_1h`
 
@@ -317,6 +326,62 @@ Las estrategias 1 a 28 operan BTCUSDT perpetuo (Binance USD-M) y salen con stop 
 - **Descripción:** Money Flow Index de 14 períodos en diario cerrado y en 4h: ambos del mismo lado de 50 y MFI de 4h por encima/debajo de su media de 24 barras; régimen de flujo ponderado por volumen.
 - **Run:** 67b5f4bb22a7
 
+### 37. `gold_regression_trend_volume_4h`
+
+- **Activo:** XAUUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 4h
+- **Descripción:** Tendencia con regresión lineal: pendiente OLS de 30 barras operadas de 4h y su cambio en 6 barras, R² >= 0,5, posición del cierre en el rango de 24 barras (>= 0,75 largo, <= 0,25 corto) y volumen de 3 barras >= 1,1 veces la media de 24; estado largo/corto, stop 2 ATR y objetivo 4 ATR.
+- **Run:** `f1cd9235a37a`
+
+### 38. `gold_rsi_pullback_uptrend_1h`
+
+- **Activo:** XAUUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 1h (solo largo, sesión 07:00-17:00 UTC)
+- **Descripción:** Retroceso RSI de Wilder(14) <= 50 con giro de 3 barras >= 0 y volumen ordenado (3/24 <= 1,0) dentro de tendencia alcista (cierre sobre EMA120 operada y pendiente de 24 barras > 0); estado largo hasta 12 barras operadas, salida forzada al cierre de sesión; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `481ae91e52b2`
+
+### 39. `gold_keltner_breakout_trend_4h`
+
+- **Activo:** XAUUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 4h (solo largo)
+- **Descripción:** Ruptura del canal de Keltner (cierre sobre EMA10 + 1,2 ATR10) con volumen de 3 barras >= 1,0 veces la media de 24; estado largo enganchado hasta que el cierre cae bajo la EMA10; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `e2a014035389`
+
+### 40. `gold_rolling_vwap_trend_4h`
+
+- **Activo:** XAUUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 4h (solo largo)
+- **Descripción:** Tendencia sobre VWAP móvil de 40 barras operadas con precio ponderado por volumen: cierre sobre el VWAP, pendiente de 6 barras > 0 y volumen 3/24 >= 1,0 enganchan el estado largo hasta cierre bajo el VWAP o pendiente <= 0; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `73a1dc5b22ca`
+
+### 41. `gold_bollinger_dollar_driver_4h`
+
+- **Activo:** XAUUSDc (OTC CFD, Dukascopy 1m) con EURUSDc como contexto cross-asset (no operado)
+- **Temporalidad:** 4h (solo largo)
+- **Descripción:** Estado largo con Bollinger %B(20, 2σ) > 0,7 y subida de 3 barras, volumen 3/24 >= 1,0, retorno de EURUSD de 6 barras > 0 (dólar debilitándose) y correlación móvil de 60 observaciones de retornos oro-EURUSD > 0,2; salida con %B < 0,5 o correlación < 0; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `2515e12264ec`
+
+### 42. `gold_ichimoku_cloud_trend_4h`
+
+- **Activo:** XAUUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 4h (solo largo)
+- **Descripción:** Ichimoku 9/26/52: cierre sobre la nube Senkou causal (spans calculados 26 barras atrás), Tenkan-sen sobre Kijun-sen y volumen 3/24 >= 1,0 enganchan el estado largo hasta cierre bajo Kijun-sen; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `670f4aacdec9`
+
+### 43. `gold_bollinger_rebound_reversion_4h`
+
+- **Activo:** XAUUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 4h (solo largo, evento a 6 barras)
+- **Descripción:** Rebote en la parte baja del canal de Bollinger: %B(20, 2σ) entre 0,1 y 0,35 con cambio de 1 barra > 0 y volumen 3/24 <= 1,2; evento largo fijo de 6 barras operadas no solapadas; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `29e649918f7d`
+
+### 44. `gold_hma_trend_volume_4h`
+
+- **Activo:** XAUUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 4h (solo largo)
+- **Descripción:** Tendencia con Hull Moving Average de 24 barras operadas: cierre sobre la HMA, pendiente de 6 barras > 0 y volumen 3/24 >= 1,0 enganchan el estado largo hasta cierre bajo la HMA; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `113c1d411c19`
+
 ## 3. Conclusiones
 
 ### 3.1 Veredicto
@@ -324,6 +389,8 @@ Las estrategias 1 a 28 operan BTCUSDT perpetuo (Binance USD-M) y salen con stop 
 Ninguna de las 28 estrategias cumple los siete criterios de rentabilidad. Tres quedaron **inconclusas** con neto positivo y 6 de 7 criterios (la 20, la 23 y la 25); las tres fallan solo el Deflated Sharpe. La 1 también figura como inconclusa, pero no generó trades suficientes para evaluarse. Las demás con neto positivo fueron rechazadas.
 
 La ronda LINKUSDT 2026-12-15 (estrategias 29 a 36) tampoco añadió ninguna rentable: ninguna cumple los siete criterios. La 32 es la única con neto positivo (+2,03%) y queda **inconclusa**, con 4 de 7 criterios; la 29 y la 31 son inconclusas por muestra (<100 trades) pese a neto negativo; las demás fueron rechazadas.
+
+La ronda de oro XAUUSDc 2026-12-15/16 (estrategias 37 a 44, 8 estrategias, 900 días de validación) tampoco añadió ninguna rentable: las 37 y 38 perdieron antes de costos y quedan **rechazadas**; las 39 a 44 tienen neto positivo pero quedan **inconclusas** porque ninguna cumple los siete criterios. La 44 (`gold_hma_trend_volume_4h`) pasa 6 de 7 y falla solo el Deflated Sharpe (0,940 con 8 trials frente a 0,95); la 40 (`gold_rolling_vwap_trend_4h`) pasa 5 de 7 y falla DSR (0,881) y el control aleatorio (88%); la 43 (`gold_bollinger_rebound_reversion_4h`) pasa 5 de 7 y falla DSR (0,085) y aleatorio (84%); las 39, 41 y 42 pasan 4 de 7.
 
 ### 3.2 Mejores estrategias encontradas
 
@@ -333,6 +400,12 @@ La ronda LINKUSDT 2026-12-15 (estrategias 29 a 36) tampoco añadió ninguna rent
 | 23 | `failed_breakout_spring_upthrust_1h` | 1h | +9,94% | +3,92% | **inconclusa** | Pasa 6 de 7; solo falla el Deflated Sharpe. 432 trades, 18/30 ventanas positivas (el mínimo), break-even de 5,46 bps, supera al 98% de los sorteos, Sharpe de 0,88. IC del ridge nulo (+0,009, t 0,46). Ambas mitades positivas (+7,78% y +2,00%), con la ganancia concentrada en las primeras 20 ventanas. |
 | 20 | `marubozu_volume_continuation_1h_3y` | 1h | +11,67% | +4,58% | **inconclusa** | Pasa 6 de 7; solo falla el Deflated Sharpe. 602 trades, 18/30 ventanas positivas, supera al 99% de los sorteos, Sharpe de 0,88. Toda la ganancia viene de las primeras 20 ventanas (+11,93%); las últimas 10 quedan planas (-0,22%). |
 | 32 | `stochastic_daily_momentum_sync_4h` | 4h | +2,03% | +3,55% | **inconclusa** | Pasa 4 de 7: neto positivo, 110 trades (>=100), 4/6 ventanas positivas y drawdown 2,12% (<15%). Falla el múltiplo de costo (break-even 10,13 bps = 1,7x, se exige 2x), el Deflated Sharpe (0,026 con 28 trials) y el control aleatorio (85%, se exige 95%). IC del ridge +0,142 (t 2,94). |
+| 44 | `gold_hma_trend_volume_4h` | 4h | +8,06% | +3,19% | **inconclusa** | Pasa 6 de 7; solo falla el Deflated Sharpe (0,940 con 8 trials, umbral 0,95). 214 trades, 22/30 ventanas positivas (73%), break-even de 10,41 bps (10,4x), percentil aleatorio 98%, drawdown 0,85%, Sharpe 1,53 y el mejor IC del run (+0,074, t 2,30, p 0,023). La longitud HMA24 se seleccionó en entrenamiento (no contada en el DSR: 0,940 es optimista). Candidata fuerte, no rentable. |
+| 40 | `gold_rolling_vwap_trend_4h` | 4h | +10,86% | +4,27% | **inconclusa** | Pasa 5 de 7: neto, 246 trades, 19/30 ventanas (63%), break-even 12,30 bps (12,3x), drawdown 1,10%. Falla DSR (0,881 con 4 trials) y aleatorio (88% vs 95%). Sharpe 1,38, payoff 1,84, IC +0,038 (t 0,93). |
+| 43 | `gold_bollinger_rebound_reversion_4h` | 4h | +2,37% | +0,96% | **inconclusa** | Pasa 5 de 7: neto, 166 trades, 18/30 ventanas (60%, el mínimo), break-even 4,49 bps (4,5x), drawdown 1,95%. Falla DSR (0,085 con 7 trials) y aleatorio (84%). IC nulo (+0,000, t 0,01); screening de entrenamiento divulgado y no contado en el DSR. |
+| 39 | `gold_keltner_breakout_trend_4h` | 4h | +5,99% | +2,39% | **inconclusa** | Pasa 4 de 7: neto, 163 trades, break-even 10,31 bps (10,3x), drawdown 0,88%. Falla ventanas positivas (17/30, 57%), DSR (0,862 con 3 trials) y aleatorio (74%). Sharpe 1,12, IC +0,022 (t 0,72). |
+| 41 | `gold_bollinger_dollar_driver_4h` | 4h | +4,07% | +1,63% | **inconclusa** | Pasa 4 de 7: neto, 157 trades, break-even 8,45 bps (8,5x), drawdown 0,99%. Falla ventanas positivas (15/30), DSR (0,310 con 5 trials) y aleatorio (55%). Con EURUSDc de contexto; Sharpe 0,75, IC +0,024 (t 0,65). |
+| 42 | `gold_ichimoku_cloud_trend_4h` | 4h | +7,64% | +3,03% | **inconclusa** | Pasa 4 de 7: neto, 237 trades, break-even 10,10 bps (10,1x), drawdown 1,22%. Falla ventanas positivas (16/30), DSR (0,659 con 6 trials) y aleatorio (52%). Sharpe 1,09, IC +0,069 (t 1,93, p 0,055). |
 
 Otras estrategias con neto positivo, todas **rechazadas**:
 
@@ -359,6 +432,13 @@ Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en 
 
 **Candidata 32 (LINKUSDT, ronda 29 a 36).** Es la única de las ocho con neto positivo: +2,03% en 210 días (+3,55% anualizado), 110 trades, 4/6 ventanas positivas, payoff 1,88 y drawdown máximo 2,12%. Supera al 85% de los sorteos aleatorios con las mismas salidas y tiene IC del ridge +0,142 (t 2,94), pero no es rentable: su break-even es 10,13 bps (1,7x el costo asumido de 6 bps, por debajo del 2x exigido), el Deflated Sharpe es 0,026 con 28 trials y el percentil aleatorio no llega al 95%. Además su ganancia está concentrada en la primera ventana (+2,07% de los +2,03% totales; las otras cinco suman ≈0,00%), con una expectativa de +0,018% del capital por trade; a 2x el costo asumido el neto sería de unos -0,9%. Ver [Anexo B3](#anexo-b3-revisión-independiente-de-la-candidata-32).
 
+**Ronda de oro XAUUSDc (estrategias 37 a 44, 900 días).** Ninguna de las seis inconclusas de oro demuestra aún un edge operable; la 44 es la candidata más fuerte del run completo y la 40 la segunda:
+
+- **La 44 (HMA24)** gana +8,06% neto (+3,19% anualizado) con 214 trades, 22/30 ventanas positivas (73%), payoff 1,83, Sharpe 1,53, drawdown 0,85%, break-even 10,41 bps (10,4x), percentil aleatorio 98% e IC del ridge +0,074 (t 2,30, p 0,023). Falla solo el Deflated Sharpe: 0,940 con 8 trials, a 0,010 del umbral. Además la longitud HMA24 se eligió mirando dos tramos de entrenamiento (2020-01 a 2024-03), búsqueda que el motor no cuenta en el DSR; el 0,940 ya es optimista y no autoriza a llamarla rentable.
+- **La 40 (VWAP móvil 40)** gana +10,86% neto (+4,27% anualizado), 246 trades, 19/30 ventanas positivas, payoff 1,84, Sharpe 1,38, drawdown 1,10%, break-even 12,30 bps (12,3x) e IC +0,038 (t 0,93); falla DSR (0,881 con 4 trials) y control aleatorio (88%).
+- **Costos y muestra:** en oro el costo asumido (1 bps por lado, medio spread estimado) es diminuto frente al bruto: las seis positivas sobreviven entre 4,5x y 12,3x el costo. El límite no es el spread sino el Deflated Sharpe a 8 trials y, en varias, el control aleatorio y las ventanas positivas. Con Sharpe ~1,5 en 2,5 años, el error estándar ronda 0,6; el holdout sellado [2026-09-01, 2026-12-15) no se leyó.
+- **Volumen y datos:** todo el run de oro usa el proxy `volume_ticks` de Dukascopy (actividad del feed OTC, no volumen real negociado), autorizado por el usuario; los resultados pueden estar distorsionados por ese proxy. Los swaps diarios no se modelan y quedan excluidos; la 41 usó EURUSDc solo como contexto (no operado ni simulado).
+
 ### 3.4 Hallazgos transversales
 
 1. **Los casi aciertos con poca historia eran suerte.** `kalman_trend_initiation_volume_1h` y `tsmom_volume_confirmed_4h` parecían prometedores con 10 ventanas y se desvanecieron al probar ~3 años.
@@ -371,6 +451,15 @@ Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en 
 8. **La ronda LINKUSDT 29 a 36 confirmó que el IC del modelo no certifica la estrategia.** El MFI (36) tuvo uno de los IC más altos de la ronda (+0,119, t 3,31) y perdió 7,89% bruto con 24,1% de acierto; Aroon (30) tuvo +0,159 (t 2,82) y perdió 1,23% bruto. En cambio la única con neto positivo (32, stochastic) tuvo IC +0,142 y un payoff de 1,88 que sobrevivió el costo en parte, aunque no el 2x.
 9. **Seis de las ocho reglas de 4h con vista diaria perdieron antes de costos** (29, 30, 33, 35, 36 y marginalmente 34 con +0,55% bruto); las dos con bruto positivo (31 OBV +1,11%, 34 EMV +0,55%) se quedaron sin margen de costos. La única con neto positivo (32) tenía el segundo mayor bruto de la ronda (+5,03%) y un payoff 1,88, pero su break-even de 10,13 bps no alcanza 2x.
 10. **La muestra dejó de ser el límite principal en esta ronda:** seis de ocho superaron 100 trades (98 en 31 y 68 en 29 son la excepción), así que el veredicto fue por costos, DSR y control aleatorio, no por falta de trades. Solo la 32 supera el percentil 50 del control aleatorio; las otras siete quedan entre el percentil 2 y el 39.
+
+
+11. **En oro 2024-2026 dominaron las tendencias largas y el sesgo largo:** las reglas long-only con estado enganchado (VWAP 40, HMA24, Keltner, Ichimoku) dieron netos +6% a +10,9% y Sharpe 1,1 a 1,5; las dos únicas con neto negativo (37 y 38) fueron la regresión con aceleración y el retroceso RSI 1h.
+12. **El costo no fue la restricción en oro:** el break-even de las seis positivas fue 4,5x a 12,3x el costo asumido (1 bps por lado); el cuello fue el Deflated Sharpe, el control aleatorio y en varias las ventanas positivas.
+13. **El control aleatorio castiga estados persistentes de alta exposición:** Keltner, Ichimoku y Bollinger-EURUSD quedaron en percentiles 52-74%; estados con timing más selectivo (HMA 98%, VWAP 88%, rebote Bollinger 84%) lo superaron. En un mercado alcista, rotar la misma señal conserva la exposición larga y captura gran parte de la deriva.
+14. **El único experimento cross-asset (41, EURUSDc conductor + correlación) rindió menos que las variantes solo-oro** (41 +4,07% vs 40 +10,86%): el filtro de dólar redujo exposición y no añadió edge en esta muestra. El activo de referencia se validó como contexto, no se operó ni se simuló.
+15. **El IC del modelo no certificó la estrategia:** la 38 tuvo IC muy negativo y significativo (-0,123, t -5,64) y perdió; la 44 tuvo el mejor IC (+0,074, t 2,30) y el mejor neto; la 41 y la 42 con IC moderado quedaron lejos del aleatorio; la 43 con IC nulo (+0,000) logró 84% aleatorio y 5/7.
+16. **Deflated Sharpe a 8 trials sobre 900 días es el límite:** la 44 se quedó a 0,010 del umbral (0,940). El DSR del motor usa los Sharpe nativos por barra registrados en el workspace y mezcla cadencias (la 38 en 1h se penaliza frente a las de 4h); es una limitación del motor, no cambia el veredicto (la 38 perdió antes de costos).
+17. **La búsqueda real superó la registrada:** 8 backtests de oro registrados, más los runs de ridge (no cuentan para el DSR) y la selección pre-validación en entrenamiento de las estrategias 43 y 44 (no contada); el DSR de esas dos es optimista y ningún veredicto cambia a rentable.
 
 
 ## Anexo A. Cómo se evaluó
@@ -390,6 +479,7 @@ Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en 
 | Costos | Comisión 0 y half spread de 1,0 bps por fill (supuesto: un broker que cobra solo spread); barrido de 0 a 50 bps |
 | Fuera del modelo | Funding y swaps; los objetivos se llenan al tocarse sin costo (favorece el resultado) |
 | Ronda 5 (8 estrategias nuevas, 4h + vista 1d, LINKUSDT) | 6 ventanas de 35 días (210 días, 2026-02-03 a 2026-08-31), datos desde 2025-10-01; 1d cerrado con `mtf.on_closed` (y 1d en formación solo en la 31); costos maker 2 / taker 5 bps + 1,0 bps half spread estimado; perfil con stop 2 ATR, objetivo 4 ATR y break-even a 2 ATR; holdout [2026-09-01, 2026-12-13) sellado y nunca leído |
+| Ronda 6 (8 estrategias nuevas, oro XAUUSDc) | 4h (7 reglas) y 1h (38) sobre XAUUSDc OTC CFD (Dukascopy XAUUSD 1m, proxy de volumen `volume_ticks` autorizado); 30 ventanas de 30D = 900 días (2024-03-15 a 2026-08-31), datos desde 2022-09-01, holdout [2026-09-01, 2026-12-15) sellado y nunca leído; cuenta 22.484,66 USC = 224,85 USD, contrato 1,0 oz/lote, lote mínimo 0,01; costos maker 0,5 / taker 0,5 bps + 0,5 bps half spread estimado por fill; stop 2 ATR, objetivo 4 ATR, break-even 2 ATR; swaps no modelados y excluidos; EURUSDc (1461 días validados, 2022-09-01 a 2026-08-31) solo como contexto en la 41; 43 y 44 preseleccionadas en entrenamiento [2020-01-01, 2024-03-15) sin leer validación (búsqueda extra no contada en el DSR) |
 
 **Criterios de rentabilidad** (valores por defecto del plugin, fijados antes de correr y sin cambios): retorno neto positivo; al menos 100 trades; al menos 60% de las ventanas positivas; break-even de costos de al menos 2x el supuesto; Deflated Sharpe de al menos 0,95 con los trials acumulados; drawdown bajo el primer nivel de la escalera de riesgo; y superar al 95% de los sorteos de la misma señal con timing aleatorio y las mismas salidas.
 
@@ -432,6 +522,18 @@ Estado: **inconclusa**. La revisó un agente de sesgos y otro de interpretación
 - **Auditoría de sesgos.** Sin look-ahead ni fuga en `features.py`/`strategy.py` ni en `mtf.on_closed` (solo ventanas móviles causales y la última barra diaria cerrada; el estocástico diario no usa la barra en formación); timing de ejecución, costos y perfil de riesgo coinciden con el motor; holdout [2026-09-01, 2026-12-13) sellado y sin ningún archivo posterior a 2026-08-31. El DSR de 0,026 cuenta 28 de los 32 backtests finales (24 previos + 8 nuevos), no cuenta los 8 configs ridge ni las tres calibraciones de frecuencia pre-validación; corregir el conteo solo lo baja. Veredicto de la revisión: "no profitable strategy was found; the candidate is inconclusive only" está respaldado.
 - **Holdout.** [2026-09-01, 2026-12-13) nunca evaluado; las conclusiones valen solo para las 6 ventanas de validación. La candidata es una candidata, no una conclusión.
 
+## Anexo B4. Revisión de las candidatas de oro 44 y 40
+
+Estado: **inconclusas**. Revisión de consistencia de este documento (look-ahead, datos, costos, muestra, DSR, control aleatorio y holdout); ninguna es rentable según los siete criterios.
+
+- **Lectura de la 44 (`gold_hma_trend_volume_4h`):** +8,06% neto (+3,19% anualizado) en 900 días, 214 trades, 22/30 ventanas positivas, payoff 1,83, Sharpe 1,53, drawdown máximo 0,85%, break-even 10,41 bps (10,4x el costo asumido), percentil aleatorio 98% e IC del ridge +0,074 (t 2,30, p 0,023). Pasa 6 de 7 criterios y falla solo el Deflated Sharpe (0,940 con 8 trials frente a 0,95). La 40 (`gold_rolling_vwap_trend_4h`) suma +10,86% neto (+4,27% anualizado), 246 trades, 19/30 ventanas, Sharpe 1,38, drawdown 1,10%, break-even 12,30 bps (12,3x) e IC +0,038 (t 0,93); pasa 5 de 7 y falla DSR (0,881) y aleatorio (88%).
+- **Sin look-ahead ni fuga:** la HMA y el VWAP móvil se calculan solo sobre barras operadas con ventanas causales; el estado enganchado es una recursión hacia adelante sobre cierres pasados; la máscara de sesión usa el timestamp de cierre (tiempo de ejecución de la apertura siguiente) y es causal; los tests de truncamiento de `features.py`/`strategy.py` pasan y el holdout [2026-09-01, 2026-12-15) nunca se cargó (los archivos crudos y validados terminan el 2026-08-31).
+- **Dirty data y volumen:** los datos son velas Dukascopy XAUUSDc de 1 minuto agregadas a 4h; las barras planas de sesión cerrada tienen volumen cero y no entran en los indicadores; el volumen es el proxy de actividad/ticks `volume_ticks` autorizado por el usuario (no volumen real negociado) y puede distorsionar las features de volumen y el VWAP ponderado.
+- **Costos, ejecución y riesgo:** costos maker 0,5 / taker 0,5 bps más 0,5 bps de half spread estimado por fill (1,0 bps por lado en órdenes de mercado), stop 2 ATR, objetivo 4 ATR, break-even a 2 ATR que cubre costos, riesgo 1% y tope de concentración 25% sobre 22.484,66 USC; el lote mínimo de 0,01 oz y el tope del 25% dominan el tamaño y hacen que el riesgo efectivo sea menor que el 1% nominal (4 y 2 señales omitidas por lote mínimo en 44 y 40). Los swaps no se modelan y quedan excluidos; los objetivos se llenan al tocarse sin cola, lo que favorece el resultado.
+- **Muestra, búsqueda y DSR:** 8 backtests de oro registrados sobre las mismas 900 días; el DSR de la 44 (0,940) ya está por debajo de 0,95 y es optimista porque la longitud HMA24 se eligió en dos tramos de entrenamiento [2020-01-01, 2024-03-15) (y la 43 también tuvo screening de entrenamiento), búsqueda que el motor no cuenta. El DSR del motor además mezcla Sharpe nativos por barra de cadencias distintas (la 38 en 1h frente a las de 4h). Con Sharpe ~1,5 en 2,5 años, el error estándar es ~0,6.
+- **Control aleatorio y régimen:** la 44 supera al 97,5% de 200 rotaciones aleatorias de su misma señal (mediana +2,89%, 5-95% -0,94%..+7,35%) y la 40 al 88,5% (mediana +7,43%, 5-95% +2,47%..+11,97%); el período de validación 2024-2026 es un régimen alcista fuerte del oro y las reglas son long-only, por lo que la persistencia fuera de ese régimen no está probada.
+- **Veredicto de revisión:** ninguna estrategia de oro cumple los siete criterios; la 44 es una candidata fuerte (6/7, falla DSR por 0,010) y la 40 una candidata secundaria (5/7). El holdout sigue sellado y solo se evaluaría una vez, con el pipeline congelado, si el usuario lo pide. La siguiente evidencia útil es la regla congelada en meses nuevos o datos con volumen real y spread medido, no ajustar umbrales sobre estas ventanas.
+
 ## Anexo C. Limitaciones
 
 - Un solo activo y unos 3 años de historia, con un régimen concreto. Las 28 estrategias comparten las mismas ventanas de validación.
@@ -444,6 +546,12 @@ Estado: **inconclusa**. La revisó un agente de sesgos y otro de interpretación
 - Los parámetros de algunas reglas (ventanas y umbrales) se eligieron mirando solo cuántas entradas producían, sin retornos, para alcanzar el mínimo de 100 trades; está declarado en cada `strategy.md`.
 - La ronda LINKUSDT 29 a 36 usa un solo activo (LINKUSDT), 210 días de validación (6 ventanas de 35 días) y una vista diaria derivada de las mismas velas de 4h; el IC y el holdout tienen menos observaciones que en BTCUSDT. Los resultados excluyen funding y usan un half spread estimado de 1,0 bps; el apalancamiento quedó sin fijar en el perfil.
 
+- La ronda de oro 37 a 44 usa un solo activo (XAUUSDc OTC CFD), un solo período de validación de 900 días (2024-03-15 a 2026-08-31) dominado por una tendencia alcista fuerte, y datos de un solo proveedor (Dukascopy XAUUSD 1m) en velas de 4h (la 38 en 1h).
+- El volumen de oro es un proxy de actividad/ticks del feed OTC (`volume_ticks`), no volumen real negociado; las features de volumen y el VWAP ponderado pueden estar distorsionados. Los swaps diarios no se modelan; el spread es un half spread estimado de 0,5 bps + 0,5 bps de comisiones (1,0 bps por lado en órdenes de mercado).
+- La cuenta simulada (22.484,66 USC = 224,85 USD) con contrato de 1,0 oz y lote mínimo 0,01 hace que el tope de concentración del 25% y el redondeo por lote dominen el tamaño: varias estrategias omitieron señales por lote mínimo (17 en la 43) y el riesgo efectivo por operación es menor que el 1% nominal.
+- La selección de las estrategias 43 y 44 se hizo con simulaciones en el período pre-validación [2020-01-01, 2024-03-15) (dos tramos) antes de correr la validación; esa búsqueda no está contada en el DSR del motor y hace que sus DSR sean optimistas. El DSR del motor mezcla Sharpe nativos por barra de cadencias distintas (1h en la 38 y 4h en el resto).
+
+
 ## Anexo D. Pendientes
 
 - Medir el spread real del instrumento en el broker y repetir el barrido de costos; incluir funding o swaps.
@@ -452,3 +560,5 @@ Estado: **inconclusa**. La revisó un agente de sesgos y otro de interpretación
 - Probar la regla congelada en otro activo líquido (por ejemplo ETHUSDT, ya viable con velas de 1 minuto) o en meses nuevos, con el número de trials declarado de antemano.
 - El holdout (46 días, unos 30 trades) solo se ofrecería con el pipeline congelado y si se pide; tiene muy poco poder estadístico.
 - Para la ronda LINKUSDT 29 a 36: medir el spread real, modelar funding y revisar si la candidata 32 conserva su margen al 2x con costos medidos; sus features 4h+1d podrían probarse como label de barreras en una nueva versión pre-registrada.
+
+- Para la ronda de oro: medir el spread real de XAUUSDc en MT5/Exness y repetir el barrido de costos; modelar swaps; repetir con volumen real (futuros COMEX u otro proveedor) si el usuario lo consigue; probar la 44 y la 40 congeladas en meses nuevos o en el holdout [2026-09-01, 2026-12-15) solo si el usuario lo pide con el pipeline congelado; revisar si el DSR del motor debe estandarizar los Sharpe nativos por cadencia; documentar y contar en un registro las búsquedas de entrenamiento.

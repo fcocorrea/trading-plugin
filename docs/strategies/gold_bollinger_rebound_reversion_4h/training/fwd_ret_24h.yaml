@@ -1,0 +1,11 @@
+# Model menu for ONE label (ML4T ch11-ch13). Every named config is a trial and counts for the
+# Deflated Sharpe. The strategy is rule-based; the model only answers whether the features rank the
+# forward return at all.
+
+label: fwd_ret_24h
+
+models:
+  linear:
+    ridge_baseline:
+      estimator: ridge
+      alpha: 1.0
