@@ -107,7 +107,7 @@ Los scripts copian comandos, agentes, skills y el plugin, y escriben la ruta del
 **Claude Code.** Carga el repositorio como plugin, desde el marketplace o directamente:
 
 ```bash
-claude --plugin-dir /ruta/a/trading-plugin
+claude --plugin-dir /ruta/a/trading-research-framework
 ```
 
 En ambos casos, ejecuta después `/trading:<setup>` (Claude Code) o `/trading/setup` (OpenCode). Comprueba si el motor responde y, si no, crea un entorno virtual en `engine/.venv` con las versiones fijadas de `requirements.txt` (necesita Python 3.12 o superior). Luego verifica que `trading-engine sources` lista las fuentes sin errores y ofrece sincronizar el código de referencia del libro. Si prefieres hacerlo a mano, ver [Instalación manual](#instalación-manual).
@@ -119,9 +119,9 @@ Los datos y los experimentos no viven en el plugin. Crea un repositorio aparte (
 ```bash
 mkdir trading-lab && cd trading-lab
 export TRADING_LAB_HOME="$PWD"
-cp /ruta/a/trading-plugin/templates/workspace/AGENTS.md .    # OpenCode
-cp /ruta/a/trading-plugin/templates/workspace/CLAUDE.md .    # Claude Code
-cp /ruta/a/trading-plugin/templates/workspace/risk_profile.yaml .
+cp /ruta/a/trading-research-framework/templates/workspace/AGENTS.md .    # OpenCode
+cp /ruta/a/trading-research-framework/templates/workspace/CLAUDE.md .    # Claude Code
+cp /ruta/a/trading-research-framework/templates/workspace/risk_profile.yaml .
 ```
 
 Si no defines `TRADING_LAB_HOME`, el workspace es el directorio actual. Abre el arnés que uses dentro del workspace.
@@ -306,7 +306,7 @@ Qué cambia en los datos:
 ## Estructura del plugin
 
 ```
-trading-plugin/
+trading-research-framework/
 ├── AGENTS.md                    instrucciones para trabajar en el plugin (OpenCode)
 ├── CLAUDE.md                    apunta a AGENTS.md (Claude Code)
 ├── content/                     fuente única de skills, agentes, comandos e instrucciones del workspace
@@ -390,23 +390,23 @@ Requiere Python 3.12 o superior. El comando `setup` del arnés prepara el entorn
 
 ```bash
 # 1. Entorno del motor con versiones fijadas (bin/trading-engine lo detecta solo)
-python -m venv trading-plugin/engine/.venv
-trading-plugin/engine/.venv/Scripts/python -m pip install -r trading-plugin/requirements.txt   # Windows
-# trading-plugin/engine/.venv/bin/python -m pip install -r trading-plugin/requirements.txt     # macOS/Linux
+python -m venv trading-research-framework/engine/.venv
+trading-research-framework/engine/.venv/Scripts/python -m pip install -r trading-research-framework/requirements.txt   # Windows
+# trading-research-framework/engine/.venv/bin/python -m pip install -r trading-research-framework/requirements.txt     # macOS/Linux
 # Alternativa: tu propio intérprete en TRADING_PYTHON=/ruta/a/python
 
 # 2. Comprobar
-trading-plugin/bin/trading-engine sources
-trading-plugin/bin/trading-engine markets
-trading-plugin/bin/trading-engine assets
+trading-research-framework/bin/trading-engine sources
+trading-research-framework/bin/trading-engine markets
+trading-research-framework/bin/trading-engine assets
 
 # 3. Primera prueba: declara un activo en el workspace y descarga un día
 export TRADING_LAB_HOME=/ruta/a/trading-lab
-trading-plugin/bin/trading-engine fetch <SYMBOL> --start <YYYY-MM-DD> --end <YYYY-MM-DD>
-trading-plugin/bin/trading-engine check-data <SYMBOL>
+trading-research-framework/bin/trading-engine fetch <SYMBOL> --start <YYYY-MM-DD> --end <YYYY-MM-DD>
+trading-research-framework/bin/trading-engine check-data <SYMBOL>
 
 # 4. Grabar cotizaciones en vivo, en una terminal propia (no se pueden recuperar después)
-trading-plugin/bin/trading-engine record --symbols <símbolo>,<símbolo>
+trading-research-framework/bin/trading-engine record --symbols <símbolo>,<símbolo>
 ```
 
 En Windows los lanzadores son scripts bash: `bin\trading-engine.cmd` y `bin\ml4t-ref.cmd` los ejecutan con Git Bash, que es el único requisito extra. Dentro de un arnés con el plugin cargado, `bin/` queda en el PATH de cada comando de shell, así que basta con `trading-engine` y `ml4t-ref`; `trading-engine root` imprime la carpeta del plugin.

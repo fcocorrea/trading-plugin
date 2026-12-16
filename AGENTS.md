@@ -1,10 +1,11 @@
-# trading-plugin
+# trading-research-framework
 
-This repository is the plugin, not a research workspace. Do not create `data/`,
+This repository is the framework, not a research workspace. It is loaded by
+Claude Code and OpenCode as the `trading` plugin. Do not create `data/`,
 `experiments/` or `risk_profile.yaml` here: they belong to a separate workspace
 (see `templates/workspace/`).
 
-The plugin ships the same research structure to Claude Code and OpenCode. The
+The framework ships the same research structure to Claude Code and OpenCode. The
 content is written once and rendered into each harness's layout.
 
 ## Source of truth
