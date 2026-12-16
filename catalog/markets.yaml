@@ -34,3 +34,26 @@ future_cme:
   expiry: true
   margin_model: exchange_span
   fee_model: per_contract
+
+# Retail OTC CFD / forex-metal feed (e.g. XAUUSDc on an MT5 cent account, Dukascopy XAUUSD).
+# 24x5 session with a daily maintenance break, shorting allowed, costs in bps per experiment.
+# Swap/financing is not modeled by the backtest: results exclude it (check-experiment warns).
+otc_cfd:
+  implementation: otc_cfd
+  status: implemented
+  session: 24x5
+  contract: linear
+  short_allowed: true
+  fee_model: bps_or_spread
+  settlement: swap_daily
+  weekly_open: {weekday: 6, time: "22:00"}    # Sunday 22:00 UTC
+  weekly_close: {weekday: 4, time: "21:00"}   # Friday 21:00 UTC
+  daily_break: ["21:00", "22:00"]             # UTC, Monday-Thursday maintenance break
+  # Trading-time bars per year for this session (6900 open minutes per week * 52 weeks).
+  bars_per_year:
+    "1m": 358800
+    "5m": 71760
+    "15m": 23920
+    "1h": 5980
+    "4h": 1495
+    "1d": 260

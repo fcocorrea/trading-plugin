@@ -26,6 +26,16 @@ generic_csv:
     has_ts_recv: false
   notes: "Your own CSV files in data/raw/generic_csv/{SYMBOL}/{stream}/{YYYY-MM-DD}.csv. Format in skills/add-source."
 
+generic_bars_csv:
+  status: implemented
+  capabilities:
+    trades: true                    # one-minute trade-derived bars stand in for the trades stream
+    quotes: false
+    aggressor_side: false
+    volume_unit: ticks              # feed activity/tick-volume proxy only; real traded size was searched and not found for OTC gold/FX
+    has_ts_recv: false
+  notes: "Your own 1-minute OHLCV bar CSVs in data/raw/generic_bars_csv/{SYMBOL}/trades/{YYYY-MM-DD}.csv with ts (bar CLOSE time, UTC), open, high, low, close, volume. Fetch with --stream bars_1m. volume is an activity/tick proxy: meets volume_ticks only, never volume; quote_volume and vwap stay null."
+
 polygon:
   status: not_implemented
   capabilities:

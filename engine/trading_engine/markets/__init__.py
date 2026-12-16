@@ -6,12 +6,14 @@ from .crypto_perp import CryptoPerpRules
 from .crypto_spot import CryptoSpotRules
 from .equity import EquityRules
 from .future import FutureRules
+from .otc_cfd import OtcCfdRules
 
 _IMPL = {
     "crypto_perp": CryptoPerpRules,
     "crypto_spot": CryptoSpotRules,
     "equity": EquityRules,
     "future": FutureRules,
+    "otc_cfd": OtcCfdRules,
 }
 
 

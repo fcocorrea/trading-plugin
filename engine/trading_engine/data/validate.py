@@ -125,6 +125,53 @@ def validate_trades(
     return report
 
 
+def validate_bars(frame: pl.DataFrame, capabilities: Capabilities, day: date) -> ValidationReport:
+    """Validate one day of normalized one-minute bars (`ts` is the bar close time, in UTC).
+
+    A bar file belongs to the UTC day of the bar's opening minute: closes lie in
+    (day start, day end], so the last bar of the day closes at the next midnight. `volume` is the
+    source's activity/tick proxy (negative values rejected; a flat closed-market day may have zero
+    volume and is accepted with a warning). OHLC must be internally consistent."""
+    report = ValidationReport()
+    if frame.height == 0:
+        report.errors.append("no rows")
+        return report
+    _check_volume(capabilities, report)
+    _check_positive(frame, ("open", "high", "low", "close"), report)
+    volume = frame["volume"]
+    if volume.null_count():
+        report.errors.append(f"{volume.null_count()} rows with a null volume")
+    else:
+        bad_volume = frame.filter(pl.col("volume") < 0)
+        if bad_volume.height:
+            report.errors.append(f"{bad_volume.height} rows with volume < 0")
+        elif float(volume.max()) == 0.0:
+            report.warnings.append("zero volume for the whole day (closed session?); no bar can be traded")
+    inconsistent = frame.filter(
+        (pl.col("high") < pl.max_horizontal("open", "close"))
+        | (pl.col("low") > pl.min_horizontal("open", "close"))
+        | (pl.col("high") < pl.col("low"))
+    )
+    if inconsistent.height:
+        report.errors.append(f"{inconsistent.height} bars with inconsistent OHLC (high/low vs open/close)")
+    if frame["ts"].dtype != pl.Datetime("us", "UTC"):
+        report.errors.append(f"ts must be a UTC microsecond datetime, not {frame['ts'].dtype}")
+        return report
+    start_us, end_us = day_bounds_us(day)
+    ts = frame["ts"].dt.epoch("us")
+    outside = frame.filter((ts <= start_us) | (ts > end_us))
+    if outside.height:
+        first = int(outside["ts"].dt.epoch("us").min())
+        report.errors.append(
+            f"{outside.height} bars outside the UTC day ({day.isoformat()}] close times "
+            f"(first: {first} us); a bar file belongs to the day of its opening minute"
+        )
+    not_increasing = frame.filter((ts.diff() <= 0).fill_null(False))
+    if not_increasing.height:
+        report.errors.append(f"{not_increasing.height} bar timestamps duplicate or go backwards")
+    return report
+
+
 def validate_quotes(frame: pl.DataFrame, capabilities: Capabilities, day: date) -> ValidationReport:
     """Validate one day of normalized quotes. Crossed quotes are a warning: they happen in very
     active moments, and rejecting the whole day for them would lose real data."""

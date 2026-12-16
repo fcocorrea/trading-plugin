@@ -16,7 +16,7 @@ from ..core.timeutil import days_between
 from ..bars import minute_bars
 from ..sources import build_source
 from . import store
-from .validate import validate_quotes, validate_trades
+from .validate import validate_bars, validate_quotes, validate_trades
 
 BARS_STREAM = "bars_1m"
 STREAMS = ("trades", "quotes", BARS_STREAM)
@@ -62,6 +62,11 @@ def ingest(symbol: str, start: date, end: date, stream: str = "trades", keep_raw
     source_stream = "trades" if stream == BARS_STREAM else stream
     res = catalog.resolve(symbol, requires=(source_stream,))
     source = build_source(res.source_id, res.source)
+    delivers_bars = bool(getattr(source, "delivers_bars", False))
+    if delivers_bars and stream != BARS_STREAM:
+        raise TradingError(
+            f"source {res.source_id} delivers one-minute bars only: fetch with --stream {BARS_STREAM}"
+        )
     manifest = store.manifest_path(res.source_id, res.market_id, symbol, stream)
     stored = store.manifest_by_day(manifest)
     raw = store.raw_dir(res.source_id, symbol, source_stream)
@@ -76,23 +81,33 @@ def ingest(symbol: str, start: date, end: date, stream: str = "trades", keep_raw
         try:
             already_there = set(raw.iterdir()) if raw.exists() else set()
             raw_file = source.fetch_raw(symbol, source_stream, day, raw)
-            frame = source.to_trades(raw_file) if source_stream == "trades" else source.to_quotes(raw_file)
-            if stream == "quotes":
-                report = validate_quotes(frame, res.capabilities, day)
-            elif stream == BARS_STREAM:
-                previous_day = stored.get((day - timedelta(days=1)).isoformat()) or {}
-                report = validate_trades(frame, res.capabilities, day, prev_last_id=previous_day.get("last_trade_id"))
+            if delivers_bars:
+                frame = source.to_bars(raw_file)
+                report = validate_bars(frame, res.capabilities, day)
             else:
-                previous = store.last_trade_id(
-                    store.day_path(res.source_id, res.market_id, symbol, stream, day - timedelta(days=1))
-                )
-                report = validate_trades(frame, res.capabilities, day, prev_last_id=previous)
+                frame = source.to_trades(raw_file) if source_stream == "trades" else source.to_quotes(raw_file)
+                if stream == "quotes":
+                    report = validate_quotes(frame, res.capabilities, day)
+                elif stream == BARS_STREAM:
+                    previous_day = stored.get((day - timedelta(days=1)).isoformat()) or {}
+                    report = validate_trades(
+                        frame, res.capabilities, day, prev_last_id=previous_day.get("last_trade_id")
+                    )
+                else:
+                    previous = store.last_trade_id(
+                        store.day_path(res.source_id, res.market_id, symbol, stream, day - timedelta(days=1))
+                    )
+                    report = validate_trades(frame, res.capabilities, day, prev_last_id=previous)
             if not report.ok:
                 raise DataValidationError("; ".join(report.errors))
             if stream == BARS_STREAM:
-                minutes = minute_bars(frame)
+                minutes = frame if delivers_bars else minute_bars(frame)
                 store.write_day(minutes, target)
-                entry = {"day": key, **_bars_entry(frame, minutes, report, raw_file)}
+                if delivers_bars:
+                    entry = {"day": key, "rows": minutes.height, "trades": int(minutes["volume"].sum()),
+                             "warnings": report.warnings, "raw_sha256": _sha256(raw_file)}
+                else:
+                    entry = {"day": key, **_bars_entry(frame, minutes, report, raw_file)}
             else:
                 store.write_day(frame, target)
                 entry = {"day": key, "rows": frame.height, "warnings": report.warnings,

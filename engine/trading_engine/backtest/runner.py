@@ -262,7 +262,10 @@ def run_backtest(path: str | Path, *, rerun: bool = False, draws: int = DEFAULT_
                 _atr(bars_df, int(profile.raw["volatility"]["period"])), side)
     windows, label = _windows(exp, ts_us)
     timeframe = catalog.load_timeframes()[str(decision["cadence"])]
-    bars_per_year = int(timeframe["bars_per_year"])
+    market_cfg = catalog.load_markets()[universe["market"]]
+    bars_per_year = int(
+        (market_cfg.get("bars_per_year") or {}).get(str(decision["cadence"]), timeframe["bars_per_year"])
+    )
     ladder_stop = min((lv.drawdown for lv in cfg.ladder if lv.action in STOP_ACTIONS))
 
     fingerprint = {symbol: {"days": len(days), "first": days[0]["day"], "last": days[-1]["day"],
