@@ -1,10 +1,10 @@
 # Resultados del descubrimiento de estrategias
 
-Resumen de las 44 estrategias evaluadas hasta el 2026-12-16 con el flujo `/trading:discover` del plugin, sobre BTCUSDT y LINKUSDT perpetuos (Binance USD-M) y oro OTC XAUUSDc (Dukascopy 1m). Es investigación y simulación, no una recomendación de inversión. **Ninguna estrategia cumplió los criterios de rentabilidad.** En BTC/LINK tres quedaron inconclusas con 6 de 7 criterios (20, 23 y 25) y todas fallan el mismo: el Deflated Sharpe; la ronda LINKUSDT (29 a 36) no añadió ninguna rentable. En la ronda nueva de oro (37 a 44, 900 días de validación) la mejor, la 44 (`gold_hma_trend_volume_4h`), queda **inconclusa con 6 de 7 criterios**: +8,06% neto, 214 trades, 22/30 ventanas positivas, break-even 10,4x, percentil aleatorio 98%, pero Deflated Sharpe 0,940 < 0,95; la 40 (`gold_rolling_vwap_trend_4h`) pasa 5 de 7 (+10,86% neto, 19/30 ventanas, DSR 0,881, aleatorio 88%). Ninguna es rentable según los criterios.
+Resumen de las 48 estrategias evaluadas hasta el 2026-12-16 con el flujo `/trading:discover` del plugin, sobre BTCUSDT, LINKUSDT y ETHUSDT perpetuos (Binance USD-M) y oro OTC XAUUSDc (Dukascopy 1m). Es investigación y simulación, no una recomendación de inversión. **Ninguna estrategia cumplió los criterios de rentabilidad.** En BTC/LINK tres quedaron inconclusas con 6 de 7 criterios (20, 23 y 25) y todas fallan el mismo: el Deflated Sharpe; la ronda LINKUSDT (29 a 36) no añadió ninguna rentable. En la ronda nueva de oro (37 a 44, 900 días de validación) la mejor, la 44 (`gold_hma_trend_volume_4h`), queda **inconclusa con 6 de 7 criterios**: +8,06% neto, 214 trades, 22/30 ventanas positivas, break-even 10,4x, percentil aleatorio 98%, pero Deflated Sharpe 0,940 < 0,95; la 40 (`gold_rolling_vwap_trend_4h`) pasa 5 de 7 (+10,86% neto, 19/30 ventanas, DSR 0,881, aleatorio 88%). En la ronda de ETHUSDT (45 a 48, 900 días) la 47 (`intraday_momentum_us_session_1h`) queda **inconclusa con 6 de 7 criterios**: +10,22% neto, 111 trades, break-even de 18,95 bps y dirección confirmada por un control invertido, pero Deflated Sharpe 0,797 < 0,95. Ninguna es rentable según los criterios.
 
-Los experimentos completos (reglas, features, tests, conclusiones y registro de ejecuciones) viven en los workspaces locales de investigación: `C:\trading-lab\experiments\<nombre>` para las estrategias 1 a 28 y `C:\Users\franc\OneDrive\Escritorio\Proyectos\Trading\trading-lab\experiments\<nombre>` para las estrategias 29 a 44. No están en este repositorio. Este documento recoge sus cifras y conclusiones. La metodología de evaluación y los criterios de rentabilidad están en el [Anexo A](#anexo-a-cómo-se-evaluó).
+Los experimentos completos (reglas, features, tests, conclusiones y registro de ejecuciones) viven en los workspaces locales de investigación: `C:\trading-lab\experiments\<nombre>` para las estrategias 1 a 28 y 45 a 48, y `C:\Users\franc\OneDrive\Escritorio\Proyectos\Trading\trading-lab\experiments\<nombre>` para las estrategias 29 a 44. No están en este repositorio. Este documento recoge sus cifras y conclusiones. La metodología de evaluación y los criterios de rentabilidad están en el [Anexo A](#anexo-a-cómo-se-evaluó).
 
-## 1. Resultados de las 44 estrategias
+## 1. Resultados de las 48 estrategias
 
 | # | Estrategia | TF | Ventanas | Trades | Neto | Rentabilidad anual | Break-even | Folds + | Aleatorio | DSR | IC (t) | Estado |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -53,6 +53,10 @@ Los experimentos completos (reglas, features, tests, conclusiones y registro de 
 | 42 | `gold_ichimoku_cloud_trend_4h` | 4h | 30 | 237 | +7,64% | +3,03% | 10,10 bps (10,1x) | 16/30 | 52% | 0,659 | +0,069 (1,93) | inconclusa |
 | 43 | `gold_bollinger_rebound_reversion_4h` | 4h | 30 | 166 | +2,37% | +0,96% | 4,49 bps (4,5x) | 18/30 | 84% | 0,085 | +0,000 (0,01) | inconclusa |
 | 44 | `gold_hma_trend_volume_4h` | 4h | 30 | 214 | +8,06% | +3,19% | 10,41 bps (10,4x) | 22/30 | 98% | 0,940 | +0,074 (2,30) | inconclusa |
+| 45 | `btc_led_eth_residual_catchup_1h` | 1h | 30 | 367 | +4,20% | +1,68% | 2,75 bps | 17/30 | 64% | 0,692 | -0,027 (-1,63) | rechazada |
+| 46 | `eth_idiosyncratic_flow_continuation_1h` | 1h | 30 | 470 | -8,96% | -3,74% | 0 bps | 13/30 | 20% | 0,044 | -0,006 (-0,28) | rechazada |
+| 47 | `intraday_momentum_us_session_1h` | 1h | 30 | 111 | +10,22% | +4,03% | 18,95 bps | 18/30 | 99% | 0,797 | -0,021 (-0,78) | inconclusa |
+| 48 | `flow_absorption_daily_trend_1h` | 1h | 30 | 120 | -7,69% | -3,19% | 0 bps | 5/30 | 0% | 0,000 | -0,081 (-3,39) | rechazada |
 
 - **TF** es la temporalidad de las barras. **Ventanas** son las ventanas de validación: en las estrategias 1 a 28 son de 30 días (4 son 120 días, 10 son 300 días y 30 son 900 días); en las estrategias 29 a 36 son 6 ventanas de 35 días = 210 días (2026-02-03 a 2026-08-31) sobre LINKUSDT.
 - **Neto** es el retorno neto de costos compuesto sobre todas las ventanas.
@@ -65,6 +69,7 @@ Los experimentos completos (reglas, features, tests, conclusiones y registro de 
 - Las estrategias 29 a 36 usan velas de 4h con una vista de 1d (cerrada o en formación según la regla) sobre LINKUSDT perpetuo; costos maker 2 / taker 5 bps más 1,0 bps de half spread estimado por fill, stop 2 ATR, objetivo 4 ATR y break-even a 2 ATR que cubre costos (perfil de riesgo del 2026-12-14); el funding no se modela y los resultados lo excluyen. El IC (t) de esas filas es el IC de rangos del ridge de línea base sobre `fwd_ret_24h` con período semanal (31 períodos), no el de una feature individual.
 - Las 16 estrategias previas del workspace LINKUSDT (8 de 1h el 2026-12-13 y 8 de 4h el 2026-12-14) están documentadas en `DISCOVERY_RUN_2026-12-13.md` y `DISCOVERY_RUN_2026-12-14.md` de ese workspace y no se duplican en esta tabla.
 - Las estrategias 37 a 44 son la ronda de oro XAUUSDc (OTC CFD, bróker Exness cuenta Cent; datos Dukascopy XAUUSD de 1 minuto en velas de 4h; la 38 en 1h; la 41 usa EURUSDc solo como contexto cross-asset). Tienen 30 ventanas de validación de 30 días = 900 días (2024-03-15 a 2026-08-31), datos desde 2022-09-01 y holdout [2026-09-01, 2026-12-15) sellado y nunca leído. Volumen: proxy de actividad/ticks (`volume_ticks`) autorizado por el usuario (el oro OTC no tiene volumen real gratuito); costos maker 0,5 / taker 0,5 bps más 0,5 bps de half spread estimado por fill, stop 2 ATR, objetivo 4 ATR, break-even a 2 ATR, cuenta 22.484,66 USC = 224,85 USD, contrato 1,0 oz/lote, lote mínimo 0,01; swaps no modelados y excluidos. El DSR de las filas 37 a 44 usa los trials registrados en ese momento (37: 1; 38: 2; 39: 3; 40: 4; 41: 5; 42: 6; 43: 7; 44: 8 backtests de oro). El IC (t) de esas filas es el del último run de ridge de línea base tras corregir `features.py` (se eliminó la columna de timestamp que se había colado como feature en los primeros runs de 37 a 40; los backtests no cambiaron). Estado: rechazada si el neto es negativo con >=100 trades; inconclusa si el neto es positivo pero falla algún criterio. Las estrategias 43 y 44 se preseleccionaron con simulaciones en el período pre-validación [2020-01-01, 2024-03-15) sin leer ventanas de validación; esa búsqueda extra se declara en su `research.md` y NO está contada en el DSR del motor, por lo que su DSR es optimista.
+- Las estrategias 45 a 48 son la ronda de ETHUSDT perpetuo (Binance `aggTrades`, volumen real y lado agresor, guardado como velas de 1 minuto), en el workspace `C:\trading-lab` y con el mismo esquema que la ronda 4 de BTCUSDT: 30 ventanas de 30 días = 900 días (2024-05-09 a 2026-10-25), datos desde 2023-10-01, holdout [2026-10-26, 2026-12-11) sellado y nunca leído, comisión 0 y 1,0 bps de half spread, stop 2 ATR y objetivo 3 ATR, cuenta de 10.000 USD y contrato de Binance USD-M (lote mínimo y paso de 0,001). Presupuesto de 4 declarado antes de empezar. El DSR usa los backtests registrados sobre ETHUSDT en ese momento (45: 1; 46: 2; 47: 3; 48: 4): el motor cuenta por símbolo y no descuenta las 28 pruebas sobre BTCUSDT en los mismos 900 días, un activo muy correlacionado, por lo que esos DSR son optimistas (ver Anexo B5). La 45 y la 46 leen BTCUSDT solo como contexto (no se opera ni se simula). Neto de las primeras 20 ventanas y de las últimas 10: 45, +4,00% y +0,19%; 46, -7,33% y -1,78%; 47, +5,77% y +4,22%; 48, -8,39% y +0,77% (varias ventanas de la 48 sin operaciones).
 
 - En las estrategias 21 a 28 (ronda 4, estrategias nuevas sobre los 3 años completos) el neto de las primeras 20 ventanas y el de las últimas 10 son, respectivamente: 21, -1,17% y -3,57%; 22, +1,45% y +1,72%; 23, +7,78% y +2,00%; 24, +0,01% y -3,77%; 25, +3,79% y +2,81%; 26, -2,42% y -0,83%; 27, +6,19% y +0,28%; 28, +7,33% y -3,68%. Las 30 ventanas son las mismas que usaron las estrategias 17 a 20; las 10 últimas ya las habían visto las rondas 2 y 3.
 - En las estrategias 17 a 20 (re-test de ~3 años con las reglas de 14, 16, 10 y 11) el neto de las primeras 20 ventanas, que ninguna estrategia del workspace había visto, y el de las últimas 10 son, respectivamente: 17, -1,20% y +1,29%; 18, -13,07% y +1,90%; 19, +8,41% y +1,06%; 20, +11,93% y -0,22%.
@@ -382,6 +387,34 @@ Las estrategias 1 a 28 operan BTCUSDT perpetuo (Binance USD-M) y salen con stop 
 - **Descripción:** Tendencia con Hull Moving Average de 24 barras operadas: cierre sobre la HMA, pendiente de 6 barras > 0 y volumen 3/24 >= 1,0 enganchan el estado largo hasta cierre bajo la HMA; stop 2 ATR y objetivo 4 ATR.
 - **Run:** `113c1d411c19`
 
+### 45. `btc_led_eth_residual_catchup_1h`
+
+- **Activo:** ETHUSDT perpetuo (BTCUSDT solo como contexto, no se opera)
+- **Temporalidad:** 1h
+- **Descripción:** ETH se pone al día con BTC: movimiento de BTC de 3 barras de al menos 1,5 ATR de BTC, con volumen de BTC de 3 barras de al menos 1,3 veces el de las 24 anteriores, mientras el residuo de ETH frente a su beta de 168 barras (estimada antes del movimiento) va al menos 0,5 ATR de ETH en contra; se opera ETH en la dirección de BTC. Stop 2 ATR, objetivo 3 ATR y 12 barras como máximo.
+- **Run:** `6c33606a0c35`
+
+### 46. `eth_idiosyncratic_flow_continuation_1h`
+
+- **Activo:** ETHUSDT perpetuo (BTCUSDT solo como contexto)
+- **Temporalidad:** 1h
+- **Descripción:** Continuación del movimiento propio de ETH: residuo de 6 barras frente a su beta con BTC de al menos 1 ATR de ETH, expansión de volumen de ETH (6 barras frente a 48) al menos 1,2 veces la de BTC y desequilibrio del flujo agresor de ETH de 6 barras del mismo signo; se opera en la dirección del residuo. Stop 2 ATR, objetivo 3 ATR y 12 barras como máximo.
+- **Run:** `8576a6954c92`
+
+### 47. `intraday_momentum_us_session_1h`
+
+- **Activo:** ETHUSDT perpetuo
+- **Temporalidad:** 1h, con la vela diaria UTC en formación como vista superior
+- **Descripción:** Momentum intradía hacia la sesión de EE.UU.: al cierre de la barra de las 14:00 UTC, si el día UTC en curso subió (bajó) al menos 0,5 ATR diarios desde la apertura, cierra en el 30% extremo de su rango en esa dirección y su volumen acumulado es al menos el promedio de 20 días prorrateado a la hora, se sigue la dirección del día hasta las 24:00 UTC (10 barras). Una operación al día como máximo; stop 2 ATR y objetivo 3 ATR.
+- **Run:** `71a4594edb8c`
+
+### 48. `flow_absorption_daily_trend_1h`
+
+- **Activo:** ETHUSDT perpetuo
+- **Temporalidad:** 1h, con la tendencia de las velas diarias cerradas
+- **Descripción:** Absorción del flujo agresor a favor de la tendencia diaria: con la pendiente de 5 días de la EMA(20) diaria de al menos 0,5 ATR diarios, desequilibrio del flujo agresor de 6 barras de al menos 0,05 en contra de la tendencia y precio que cede como máximo 0,5 ATR en esas 6 barras; se opera con la tendencia, contra el flujo. Stop 2 ATR, objetivo 3 ATR y 12 barras como máximo.
+- **Run:** `526ee9635c3f`
+
 ## 3. Conclusiones
 
 ### 3.1 Veredicto
@@ -391,6 +424,8 @@ Ninguna de las 28 estrategias cumple los siete criterios de rentabilidad. Tres q
 La ronda LINKUSDT 2026-12-15 (estrategias 29 a 36) tampoco añadió ninguna rentable: ninguna cumple los siete criterios. La 32 es la única con neto positivo (+2,03%) y queda **inconclusa**, con 4 de 7 criterios; la 29 y la 31 son inconclusas por muestra (<100 trades) pese a neto negativo; las demás fueron rechazadas.
 
 La ronda de oro XAUUSDc 2026-12-15/16 (estrategias 37 a 44, 8 estrategias, 900 días de validación) tampoco añadió ninguna rentable: las 37 y 38 perdieron antes de costos y quedan **rechazadas**; las 39 a 44 tienen neto positivo pero quedan **inconclusas** porque ninguna cumple los siete criterios. La 44 (`gold_hma_trend_volume_4h`) pasa 6 de 7 y falla solo el Deflated Sharpe (0,940 con 8 trials frente a 0,95); la 40 (`gold_rolling_vwap_trend_4h`) pasa 5 de 7 y falla DSR (0,881) y el control aleatorio (88%); la 43 (`gold_bollinger_rebound_reversion_4h`) pasa 5 de 7 y falla DSR (0,085) y aleatorio (84%); las 39, 41 y 42 pasan 4 de 7.
+
+La ronda de ETHUSDT 2026-12-16 (estrategias 45 a 48, 4 estrategias, 900 días de validación) tampoco añadió ninguna rentable. La 47 (`intraday_momentum_us_session_1h`) pasa 6 de 7 y falla solo el Deflated Sharpe (0,797 con 3 trials sobre ETHUSDT frente a 0,95); queda **inconclusa**. La 45 tiene neto positivo pero falla ventanas positivas, aleatorio y DSR, y queda **rechazada**; la 46 y la 48 pierden antes de costos y quedan **rechazadas**.
 
 ### 3.2 Mejores estrategias encontradas
 
@@ -406,11 +441,13 @@ La ronda de oro XAUUSDc 2026-12-15/16 (estrategias 37 a 44, 8 estrategias, 900 d
 | 39 | `gold_keltner_breakout_trend_4h` | 4h | +5,99% | +2,39% | **inconclusa** | Pasa 4 de 7: neto, 163 trades, break-even 10,31 bps (10,3x), drawdown 0,88%. Falla ventanas positivas (17/30, 57%), DSR (0,862 con 3 trials) y aleatorio (74%). Sharpe 1,12, IC +0,022 (t 0,72). |
 | 41 | `gold_bollinger_dollar_driver_4h` | 4h | +4,07% | +1,63% | **inconclusa** | Pasa 4 de 7: neto, 157 trades, break-even 8,45 bps (8,5x), drawdown 0,99%. Falla ventanas positivas (15/30), DSR (0,310 con 5 trials) y aleatorio (55%). Con EURUSDc de contexto; Sharpe 0,75, IC +0,024 (t 0,65). |
 | 42 | `gold_ichimoku_cloud_trend_4h` | 4h | +7,64% | +3,03% | **inconclusa** | Pasa 4 de 7: neto, 237 trades, break-even 10,10 bps (10,1x), drawdown 1,22%. Falla ventanas positivas (16/30), DSR (0,659 con 6 trials) y aleatorio (52%). Sharpe 1,09, IC +0,069 (t 1,93, p 0,055). |
+| 47 | `intraday_momentum_us_session_1h` (ETHUSDT) | 1h | +10,22% | +4,03% | **inconclusa** | Pasa 6 de 7; solo falla el Deflated Sharpe (0,797 con 3 trials sobre ETHUSDT; cerca de cero si se cuentan las 28 pruebas sobre BTC en los mismos días). 111 trades (justo sobre el mínimo), 18/30 ventanas positivas (el mínimo), break-even de 18,95 bps (19x, el mayor de todas), supera al 99% de los sorteos, Sharpe 1,10, drawdown 2,36%. Ambas mitades positivas (+5,77% y +4,22%); ganan largos y cortos. La dirección invertida sobre los mismos disparos da -9,07% y supera al 98% de días al azar a las 14:00. IC del ridge en todas las horas nulo (-0,021, t -0,78). |
 
 Otras estrategias con neto positivo, todas **rechazadas**:
 
 | # | Estrategia | Neto | Rentabilidad anual | Por qué no sirve |
 |---|---|---|---|---|
+| 45 | `btc_led_eth_residual_catchup_1h` (ETHUSDT) | +4,20% | +1,68% | 17/30 ventanas positivas (57%), supera solo al 64% de los sorteos, IC nulo y break-even de 2,75 bps; las últimas 10 ventanas quedan planas (+0,19%). |
 | 28 | `hmm_stress_onset_continuation_1h` | +3,38% | +1,36% | Falla el aleatorio (94%, se exige 95%) y el Deflated Sharpe; las últimas 10 ventanas pierden (-3,68%). Es la comprobación de robustez de la 25 y sale más débil. |
 | 27 | `kalman_gap_calm_reversion_1h` | +6,48% | +2,58% | Mayor margen de costos del workspace (10,86 bps), pero solo 15/30 ventanas positivas, supera al 92% de los sorteos y 128 trades; las últimas 10 ventanas quedan planas (+0,28%). |
 | 19 | `flow_persistence_4h_3y` | +9,58% | +3,78% | Neto positivo con break-even de 4,76 bps, pero 16/30 ventanas positivas (53%, se exige 60%), supera solo al 87% de los sorteos, DSR de 0,067 e IC del ridge nulo. |
@@ -437,7 +474,13 @@ Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en 
 - **La 44 (HMA24)** gana +8,06% neto (+3,19% anualizado) con 214 trades, 22/30 ventanas positivas (73%), payoff 1,83, Sharpe 1,53, drawdown 0,85%, break-even 10,41 bps (10,4x), percentil aleatorio 98% e IC del ridge +0,074 (t 2,30, p 0,023). Falla solo el Deflated Sharpe: 0,940 con 8 trials, a 0,010 del umbral. Además la longitud HMA24 se eligió mirando dos tramos de entrenamiento (2020-01 a 2024-03), búsqueda que el motor no cuenta en el DSR; el 0,940 ya es optimista y no autoriza a llamarla rentable.
 - **La 40 (VWAP móvil 40)** gana +10,86% neto (+4,27% anualizado), 246 trades, 19/30 ventanas positivas, payoff 1,84, Sharpe 1,38, drawdown 1,10%, break-even 12,30 bps (12,3x) e IC +0,038 (t 0,93); falla DSR (0,881 con 4 trials) y control aleatorio (88%).
 - **Costos y muestra:** en oro el costo asumido (1 bps por lado, medio spread estimado) es diminuto frente al bruto: las seis positivas sobreviven entre 4,5x y 12,3x el costo. El límite no es el spread sino el Deflated Sharpe a 8 trials y, en varias, el control aleatorio y las ventanas positivas. Con Sharpe ~1,5 en 2,5 años, el error estándar ronda 0,6; el holdout sellado [2026-09-01, 2026-12-15) no se leyó.
-- **Volumen y datos:** todo el run de oro usa el proxy `volume_ticks` de Dukascopy (actividad del feed OTC, no volumen real negociado), autorizado por el usuario; los resultados pueden estar distorsionados por ese proxy. Los swaps diarios no se modelan y quedan excluidos; la 41 usó EURUSDc solo como contexto (no operado ni simulado).
+- **Volumen y datos (oro):** todo el run de oro usa el proxy `volume_ticks` de Dukascopy (actividad del feed OTC, no volumen real negociado), autorizado por el usuario; los resultados pueden estar distorsionados por ese proxy. Los swaps diarios no se modelan y quedan excluidos; la 41 usó EURUSDc solo como contexto (no operado ni simulado).
+
+**Ronda de ETHUSDT (estrategias 45 a 48, 900 días).** La 47 es la única candidata, sin llegar a demostrar un edge (detalle en el [Anexo B5](#anexo-b5-revisión-independiente-de-la-candidata-47)):
+
+- **Lo que la distingue.** Tiene el mayor margen de costos de todo el documento (break-even de 18,95 bps; gana unos 42 bps brutos por ida y vuelta, y con un half spread de 5 bps sigue en +7,77%). Es la primera cuya dirección queda confirmada por un control: los mismos disparos con la dirección invertida pierden -9,07%. Además supera al 98% de los sorteos de días al azar a la misma hora, así que no es un efecto de la hora del día. Ambas mitades de la muestra son positivas y ganan largos (+526 USD, 50 trades) y cortos (+466 USD, 61 trades).
+- **Lo que le falta.** 111 trades en 900 días (unos 3,7 por ventana), 18 de 30 ventanas positivas (justo el mínimo) y un t por operación de 1,7 a 2,0; 2024 perdió (-209 USD) y 2025 y 2026 ganaron. El Deflated Sharpe de 0,797 cuenta solo 3 trials sobre ETHUSDT. La idea se eligió después de 28 pruebas sobre BTCUSDT en los mismos días, y con ~31 trials la mejor estrategia de ruido alcanza un t y un Sharpe de este tamaño. El IC del ridge sobre todas las horas es nulo y no prueba la hipótesis condicional de las 14:00.
+- **Rentabilidad modesta.** +4,03% anual con posiciones pequeñas: el tope de concentración del 25% deja un riesgo efectivo de ~0,36% por operación.
 
 ### 3.4 Hallazgos transversales
 
@@ -460,6 +503,10 @@ Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en 
 15. **El IC del modelo no certificó la estrategia:** la 38 tuvo IC muy negativo y significativo (-0,123, t -5,64) y perdió; la 44 tuvo el mejor IC (+0,074, t 2,30) y el mejor neto; la 41 y la 42 con IC moderado quedaron lejos del aleatorio; la 43 con IC nulo (+0,000) logró 84% aleatorio y 5/7.
 16. **Deflated Sharpe a 8 trials sobre 900 días es el límite:** la 44 se quedó a 0,010 del umbral (0,940). El DSR del motor usa los Sharpe nativos por barra registrados en el workspace y mezcla cadencias (la 38 en 1h se penaliza frente a las de 4h); es una limitación del motor, no cambia el veredicto (la 38 perdió antes de costos).
 17. **La búsqueda real superó la registrada:** 8 backtests de oro registrados, más los runs de ridge (no cuentan para el DSR) y la selección pre-validación en entrenamiento de las estrategias 43 y 44 (no contada); el DSR de esas dos es optimista y ningún veredicto cambia a rentable.
+18. **En ETH, el residuo frente a BTC no da ventaja en ninguna dirección.** Ni la convergencia de ETH hacia un movimiento de BTC con volumen (45) ni la continuación de un residuo propio de ETH con volumen y flujo (46) superan a la entrada aleatoria. A 1h no hay un retraso explotable entre los dos activos.
+19. **El flujo agresor que no movió el precio lo mueve después.** La 48 apostó a que los pasivos absorbían el flujo contrario a la tendencia diaria y no superó a ningún sorteo aleatorio, con un IC significativamente negativo (-0,081, t -3,39). Invertir la regla sería una estrategia nueva elegida tras ver el resultado; no se probó.
+20. **Lo que mejor resistió en ETH es una regla con hora fija y dirección del día.** La 47 decide una vez al día, a la misma hora, sobre el camino del día UTC: pocos disparos, concentrados en el momento en que entra flujo nuevo (la sesión de EE.UU.). Es la de mayor margen de costos y la única con la dirección confirmada por un control invertido. Ese control, pendiente desde la ronda 4, ahora existe para una candidata.
+21. **El motor cuenta los trials por símbolo.** Cambiar de activo reinicia el contador del Deflated Sharpe aunque la búsqueda venga de un activo muy correlacionado sobre los mismos días; el 0,797 de la 47 no es comparable con el 0,000 de las candidatas de BTC.
 
 
 ## Anexo A. Cómo se evaluó
@@ -480,6 +527,7 @@ Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en 
 | Fuera del modelo | Funding y swaps; los objetivos se llenan al tocarse sin costo (favorece el resultado) |
 | Ronda 5 (8 estrategias nuevas, 4h + vista 1d, LINKUSDT) | 6 ventanas de 35 días (210 días, 2026-02-03 a 2026-08-31), datos desde 2025-10-01; 1d cerrado con `mtf.on_closed` (y 1d en formación solo en la 31); costos maker 2 / taker 5 bps + 1,0 bps half spread estimado; perfil con stop 2 ATR, objetivo 4 ATR y break-even a 2 ATR; holdout [2026-09-01, 2026-12-13) sellado y nunca leído |
 | Ronda 6 (8 estrategias nuevas, oro XAUUSDc) | 4h (7 reglas) y 1h (38) sobre XAUUSDc OTC CFD (Dukascopy XAUUSD 1m, proxy de volumen `volume_ticks` autorizado); 30 ventanas de 30D = 900 días (2024-03-15 a 2026-08-31), datos desde 2022-09-01, holdout [2026-09-01, 2026-12-15) sellado y nunca leído; cuenta 22.484,66 USC = 224,85 USD, contrato 1,0 oz/lote, lote mínimo 0,01; costos maker 0,5 / taker 0,5 bps + 0,5 bps half spread estimado por fill; stop 2 ATR, objetivo 4 ATR, break-even 2 ATR; swaps no modelados y excluidos; EURUSDc (1461 días validados, 2022-09-01 a 2026-08-31) solo como contexto en la 41; 43 y 44 preseleccionadas en entrenamiento [2020-01-01, 2024-03-15) sin leer validación (búsqueda extra no contada en el DSR) |
+| Ronda 7 (4 estrategias nuevas, ETHUSDT, 1h) | ETHUSDT perpetuo, Binance `aggTrades` (volumen real y lado agresor) guardado como velas de 1 minuto (1167 días, 2023-10-01 a 2026-12-10); mismas 30 ventanas de 30 días que la ronda 4 (2024-05-09 a 2026-10-25), holdout [2026-10-26, 2026-12-11) sellado y nunca leído; mismos costos, cuenta y salidas que las rondas 1 a 4; contrato de Binance USD-M (lote mínimo y paso de 0,001, máximo 2.000); BTCUSDT solo como contexto en la 45 y la 46; vista diaria con `mtf.forming_bars` (47) y `mtf.on_closed` (47 y 48); presupuesto de 4 declarado antes de empezar |
 
 **Criterios de rentabilidad** (valores por defecto del plugin, fijados antes de correr y sin cambios): retorno neto positivo; al menos 100 trades; al menos 60% de las ventanas positivas; break-even de costos de al menos 2x el supuesto; Deflated Sharpe de al menos 0,95 con los trials acumulados; drawdown bajo el primer nivel de la escalera de riesgo; y superar al 95% de los sorteos de la misma señal con timing aleatorio y las mismas salidas.
 
@@ -534,6 +582,18 @@ Estado: **inconclusas**. Revisión de consistencia de este documento (look-ahead
 - **Control aleatorio y régimen:** la 44 supera al 97,5% de 200 rotaciones aleatorias de su misma señal (mediana +2,89%, 5-95% -0,94%..+7,35%) y la 40 al 88,5% (mediana +7,43%, 5-95% +2,47%..+11,97%); el período de validación 2024-2026 es un régimen alcista fuerte del oro y las reglas son long-only, por lo que la persistencia fuera de ese régimen no está probada.
 - **Veredicto de revisión:** ninguna estrategia de oro cumple los siete criterios; la 44 es una candidata fuerte (6/7, falla DSR por 0,010) y la 40 una candidata secundaria (5/7). El holdout sigue sellado y solo se evaluaría una vez, con el pipeline congelado, si el usuario lo pide. La siguiente evidencia útil es la regla congelada en meses nuevos o datos con volumen real y spread medido, no ajustar umbrales sobre estas ventanas.
 
+## Anexo B5. Revisión independiente de la candidata 47
+
+Estado: **inconclusa**. La revisaron un agente de sesgos y otro de interpretación de resultados, sin acceso al holdout.
+
+- **Sin look-ahead ni fuga.** La vela diaria en formación acumula solo las horas del día hasta la decisión. El ATR diario y la base de volumen de 20 días usan solo días completos. La barra 14 del día UTC es la que cierra a las 14:00, y la orden se llena en la apertura siguiente.
+- **Pruebas múltiples.** El motor cuenta 3 backtests sobre ETHUSDT. La familia de salidas, la confirmación por volumen y la cadencia de 1h vienen de 28 pruebas sobre BTCUSDT en los mismos 900 días, y la idea se eligió después de verlas. Con ~31 trials, la mejor de las estrategias de ruido alcanza un t por operación de ~2,0 y un Sharpe de ~1,6, el tamaño de este resultado. Contado así, el Deflated Sharpe estaría cerca de cero.
+- **Señal.** El criterio de señal de su `research.md` (IC con intervalo HAC que excluya cero) no se cumple: el ridge sobre todas las horas da -0,021 (t -0,78). La regla opera solo a las 14:00 en ~12% de los días; no se calculó un IC restringido a esas filas.
+- **Ventanas.** 18 de 30 es justo el mínimo, con una ventana en +0,04% y otra en 0,00%; un solo trade puede hacer fallar el criterio. Media por ventana +0,33%, desviación 1,10%, t ~1,65.
+- **Costos.** Bien aplicados en el motor. Pero el barrido no cobra las salidas por objetivo (comisión maker 0, llenado al tocarse) y el funding queda fuera (la liquidación de las 16:00 UTC, y quizá la de las 00:00, caen dentro de la operación). El margen real es menor que 18,95 bps; los revisores lo sitúan cerca de +7% de neto.
+- **Controles añadidos.** Los mismos disparos con la dirección invertida dan -9,07%. Días al azar a las 14:00 con dirección al azar y el mismo número de entradas por ventana: mediana -0,79%, la estrategia supera al 98% de 200 sorteos. Ninguno se registró como trial.
+- **Prueba más informativa pendiente.** La regla congelada en datos nuevos (BTCUSDT en los mismos días, o meses nuevos de ETHUSDT), con el número de trials declarado antes, y el IC restringido a las filas de las 14:00.
+
 ## Anexo C. Limitaciones
 
 - Un solo activo y unos 3 años de historia, con un régimen concreto. Las 28 estrategias comparten las mismas ventanas de validación.
@@ -550,6 +610,7 @@ Estado: **inconclusas**. Revisión de consistencia de este documento (look-ahead
 - El volumen de oro es un proxy de actividad/ticks del feed OTC (`volume_ticks`), no volumen real negociado; las features de volumen y el VWAP ponderado pueden estar distorsionados. Los swaps diarios no se modelan; el spread es un half spread estimado de 0,5 bps + 0,5 bps de comisiones (1,0 bps por lado en órdenes de mercado).
 - La cuenta simulada (22.484,66 USC = 224,85 USD) con contrato de 1,0 oz y lote mínimo 0,01 hace que el tope de concentración del 25% y el redondeo por lote dominen el tamaño: varias estrategias omitieron señales por lote mínimo (17 en la 43) y el riesgo efectivo por operación es menor que el 1% nominal.
 - La selección de las estrategias 43 y 44 se hizo con simulaciones en el período pre-validación [2020-01-01, 2024-03-15) (dos tramos) antes de correr la validación; esa búsqueda no está contada en el DSR del motor y hace que sus DSR sean optimistas. El DSR del motor mezcla Sharpe nativos por barra de cadencias distintas (1h en la 38 y 4h en el resto).
+- La ronda de ETHUSDT 45 a 48 usa las mismas 900 días de validación que las estrategias 17 a 28 sobre BTCUSDT, un activo con correlación horaria cercana a 0,8. El motor cuenta los trials por símbolo, así que sus DSR no descuentan esa búsqueda previa. Comisión cero y 1,0 bps de half spread son supuestos; el funding no se modela.
 
 
 ## Anexo D. Pendientes
@@ -562,3 +623,5 @@ Estado: **inconclusas**. Revisión de consistencia de este documento (look-ahead
 - Para la ronda LINKUSDT 29 a 36: medir el spread real, modelar funding y revisar si la candidata 32 conserva su margen al 2x con costos medidos; sus features 4h+1d podrían probarse como label de barreras en una nueva versión pre-registrada.
 
 - Para la ronda de oro: medir el spread real de XAUUSDc en MT5/Exness y repetir el barrido de costos; modelar swaps; repetir con volumen real (futuros COMEX u otro proveedor) si el usuario lo consigue; probar la 44 y la 40 congeladas en meses nuevos o en el holdout [2026-09-01, 2026-12-15) solo si el usuario lo pide con el pipeline congelado; revisar si el DSR del motor debe estandarizar los Sharpe nativos por cadencia; documentar y contar en un registro las búsquedas de entrenamiento.
+
+- Para la ronda de ETHUSDT: la 47 congelada sobre BTCUSDT en los mismos días o sobre meses nuevos de ETHUSDT, con el número de trials declarado antes; su IC restringido a las filas de las 14:00 UTC; un barrido de costos que cobre también las salidas por objetivo y el funding de las liquidaciones de 16:00 y 00:00 UTC. ETHUSDT ya está descargado (1167 días) y sirve para re-testear congeladas las 20, 23 y 25 de BTC.

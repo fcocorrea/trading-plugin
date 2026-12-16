@@ -1,0 +1,82 @@
+strategy_id: intraday_momentum_us_session_1h
+setup_version: v1
+
+strategy_map:
+  family: price_based
+  edge_source: flow_predictability
+  pnl_decomposition: [price_pnl, fees, slippage]
+  failure_modes:
+    - the early move of the day was a liquidation cascade and the US session reverses it
+    - the US open moves one hour with daylight saving time and the fixed decision hour misses it half the year
+    - one trade per day at most leaves a small sample
+
+universe:
+  symbols: [ETHUSDT]
+  market: crypto_perp_usdt
+  requires: [trades, volume, aggressor_side]
+  eligibility_rule: single declared symbol, always tradable (24x7 perpetual)
+
+decision:
+  cadence: 1h
+  bar_type: time
+  snapshot: bar_close
+  execution_delay: next_bar_open
+
+mapping:
+  position_state_space: long_short
+  entry_logic: threshold
+  sizing: fixed_fractional
+
+constraints: {}
+
+costs:
+  fee_maker_bps: 0
+  fee_taker_bps: 0
+  slippage_model: estimated_half_spread
+  slippage_bps: 1.0
+  sensitivity_bps: [0, 1, 2, 5, 10, 20, 50]
+  funding_modeled: false
+
+labels:
+  - name: fwd_ret_10h
+    horizon: 10h
+    target: return
+    primary: true
+
+features:
+  families:
+    - name: day_move
+      role: signal
+      hypothesis: The return of the forming UTC day so far, in daily ATR, measures the information already traded today.
+      inputs: close (1d forming), high, low, close (1d closed)
+      lookback: 360
+      lag: 0
+      failure_mode: An early move driven by liquidations reverses.
+    - name: day_position
+      role: signal
+      hypothesis: Where the close sits inside the running daily range separates a day still pressing its extreme from one that gave the move back.
+      inputs: close, high, low (1d forming)
+      lookback: 24
+      lag: 0
+      failure_mode: Unstable early in a narrow day.
+    - name: day_volume
+      role: signal
+      hypothesis: Volume of the day so far against 20 closed days, pro-rated to the hour, measures participation behind the move.
+      inputs: volume (1d forming and closed)
+      lookback: 504
+      lag: 0
+      failure_mode: Intraday volume is not uniform over the day; pro-rating by hours is a crude baseline.
+
+metrics:
+  selection: rank_ic
+  report: [rank_ic, ic_ir, net_sharpe, deflated_sharpe, max_drawdown, turnover, break_even_cost_bps]
+
+evaluation:
+  protocol: walk_forward
+  n_splits: 30
+  train_size: 60D
+  val_size: 30D
+  data_start: 2023-10-01
+  holdout:
+    start: 2026-10-26
+    end: 2026-12-11
