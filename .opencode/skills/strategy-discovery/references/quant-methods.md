@@ -5,9 +5,11 @@ accounting for uncertainty. These five tools are how that is built. None of them
 they filter a signal that already has an economic hypothesis, size it, classify the regime, stress
 it and update it. Applied to noise they only make the noise look sophisticated.
 
-Every rule of this plugin still applies: parameters are estimated on training windows only, every
-configuration is a trial for the Deflated Sharpe, and the sealed holdout is never read. A smoother,
-a full-sample fit or a posterior computed with validation data is look-ahead, even when the formula
+Every rule of this plugin still applies: frozen parameters are fitted on data that ends before the
+first validation window, every configuration is a trial for the Deflated Sharpe, and the sealed
+holdout is never read. The folds roll, so the training window of a later fold overlaps an earlier
+validation window: fitting on it leaks too (see Frozen parameters in `SKILL.md`). A smoother, a
+full-sample fit or a posterior computed with validation data is look-ahead, even when the formula
 looks innocent.
 
 ---
@@ -40,8 +42,8 @@ the observed price and that state (`close / x̂_t − 1`), which is often a clea
 measure than raw price. In a local linear trend, the slope is a causal velocity.
 
 **How to use it here.** Implement the recursion in `features.py` as a `signal` or `state` family
-(`kalman_gap`, `kalman_slope`, `kalman_innovation`). Fix `Q` and `R` from the training window (MLE or
-a declared prior) and hard-code them, or estimate them with an expanding window; never from the full
+(`kalman_gap`, `kalman_slope`, `kalman_innovation`). Fix `Q` and `R` on data before the first validation
+window (MLE or a declared prior) and hard-code them, or estimate them with an expanding window; never from the full
 sample. The filter runs forward from the first bar, so a truncated history reproduces the same
 prefix.
 
@@ -62,9 +64,11 @@ Constraints: `ω > 0`, `α, β ≥ 0`, `α + β < 1`; unconditional variance `ω
 to be before they are. Direction comes from the signal; GARCH only says how much room to give it.
 
 **How to use it here.** A `state` family (`garch_vol`, `garch_vol_ratio = σ_t / ATR_t`,
-`garch_z = r_t / σ_t`). Fit `ω, α, β` by maximum likelihood on the **training window**, freeze them
-and filter forward. Use the forecast for stop distance, position size, an entry gate ("no trades in
-the top volatility decile") or to standardize returns before the model.
+`garch_z = r_t / σ_t`). Fit `μ, ω, α, β` by maximum likelihood on **data before the first validation
+window**, freeze them and filter forward. Use the forecast as an entry gate ("no trades in the top
+volatility decile", or only when `garch_vol_ratio` says the ATR stop is wide enough) or to
+standardize returns before the model. Stop distance and position size come from the ATR of the risk
+profile and the backtest applies them to every strategy; a strategy cannot change them.
 
 **Pitfall.** Parameters are unstable across folds and regimes; with a few hundred bars the MLE is
 noisy. Fat tails mean the Gaussian likelihood is optimistic: use a Student-t likelihood or compare
@@ -81,8 +85,8 @@ States `S_t ∈ {1, …, K}` with transition matrix `A = [a_ij]`:
 a_ij = P(S_t = j | S_{t-1} = i)
 ```
 
-Gaussian emissions `z_t | S_t = j ~ N(μ_j, Σ_j)`. Baum-Welch (EM) fits `A`, `μ`, `Σ` on the
-training window; the **forward algorithm** gives the filtered probability of each state using only
+Gaussian emissions `z_t | S_t = j ~ N(μ_j, Σ_j)`. Baum-Welch (EM) fits `A`, `μ`, `Σ` on data
+before the first validation window; the **forward algorithm** gives the filtered probability of each state using only
 past observations:
 
 ```
@@ -94,12 +98,13 @@ P(S_t = j | z_{1:t}) = α_t(j) / Σ_k α_t(k)
 is a state variable, not a signal: it conditions how a signal is read (e.g. trade breakouts only
 when `P(trend) > 0.6`, fade only in `P(chop) > 0.6`).
 
-**How to use it here.** Fit on training, freeze `A`, `μ`, `Σ`, and compute the filtered probabilities
-in `features.py` as a `state` family. Use at most 2-3 states and a few dozen observations per state.
-Fix the seed and the initialization; record them in `research.md`.
+**How to use it here.** Fit once, freeze `A`, `μ`, `Σ`, and compute the filtered probabilities
+in `features.py` as a `state` family. Use at most 2-3 states, with several hundred observations
+expected in each (count the occupancy of each state on the fitting data; a state visited a few dozen
+times is noise). Fix the seed and the initialization; record them in `research.md`.
 
-**Pitfall.** Label switching: state 0 in fold 1 may be state 1 in fold 2. Align states by their
-emission means before comparing. The Viterbi path and the smoothed probabilities use the future;
+**Pitfall.** Label switching: two fits (another seed, another period) may number the same regime
+differently. Align states by their emission means before comparing. The Viterbi path and the smoothed probabilities use the future;
 only the filtered probability is causal. Small samples produce states that are noise.
 
 ---
@@ -137,13 +142,18 @@ enough:
 ```
 p ~ Beta(a₀, b₀)                      prior
 p | wins, losses ~ Beta(a₀ + w, b₀ + l)   posterior
-P(edge > 0.5) = 1 − CDF_Beta(a₀ + w, b₀ + l; 0.5)
+P(edge) = P(p > p*) = 1 − CDF_Beta(a₀ + w, b₀ + l; p*)
 ```
+
+`p*` is the break-even hit rate, not 0.5: with an average net win `W` and an average net loss `L`
+(both positive), `p* = L / (W + L)`. With the risk profile's exits, a stop at 1 R and a target at
+`k` R (reward/risk between 1.5 and 3) with a cost of `c` R per trade, `p* = (1 + c) / (1 + k)`,
+25-40% before costs. Testing against 0.5 rejects edges that exist whenever the target is farther
+than the stop. Timed exits and break-even make the payoff non-binary: use `W` and `L` measured before the first validation window.
 
 **What it gives.** A probability that the edge is real that updates with every new fold or trade,
 instead of a point estimate that flips with the last result. Use it to decide whether to keep
-searching, to size under uncertainty (fractional Kelly with the posterior), or to compare two
-hypotheses.
+searching or to compare two hypotheses. Sizing stays fixed fractional, as the risk profile sets it.
 
 **How to use it here.** Record the prior and the updating rule in `research.md` **before** the run;
 compute the posterior from training folds and from the validation folds separately; report the
@@ -161,12 +171,12 @@ steps.
 A defensible pipeline, each piece pre-registered:
 
 1. **Kalman** → denoised level and gap (the X axis).
-2. **GARCH** → expected volatility (sizing and stops).
+2. **GARCH** → expected volatility (when the room the risk profile gives is enough).
 3. **HMM** → filtered regime probability (when the signal is allowed to trade).
 4. **Bayes** → probability the edge is real (whether to continue the search).
 5. **Monte Carlo** → distribution of outcomes (whether the risk is acceptable).
 
 The order matters: the signal and its economic mechanism come first; these tools only harden it.
-Every parameter is estimated inside the training window, every state is filtered (never smoothed),
+Every parameter is fitted before the first validation window, every state is filtered (never smoothed),
 every configuration is a trial, and the holdout stays sealed until the pipeline is frozen and the
 user asks once.

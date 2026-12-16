@@ -10,13 +10,19 @@ Every rule of the plugin applies: `experiment-design` (versioned setup, sealed h
 
 ## Inputs
 
-**Assets.** The user's, if given. Otherwise choose one: first among the assets already declared in the workspace (`trading-engine assets`), else propose one on a market that is `implemented` (today `crypto_perp_usdt`) and declare it with `/trading:add-asset`. Say what you chose and why.
+**Assets.** The user's, if given. Otherwise choose one: first among the assets already declared in the workspace (`trading-engine assets`), else propose one on a market that is `implemented` (`trading-engine markets` lists them) and declare it with `/trading:add-asset`. Say what you chose and why.
 
-**Data.** Check what is stored (`trading-engine check-data <SYMBOL>`). If data is missing, download it from a free source the engine implements (today Binance USD-M `aggTrades`, which has real volume) with `trading-engine fetch`, one day first, then the range.
+**Data.** Check what is stored with `trading-engine check-data <SYMBOL>`, adding `--stream bars_1m` when the asset is stored as one-minute bars: without it the command looks only at the trades and reports a minute store as missing. If data is missing, download it from a free source the engine downloads by itself (today Binance USD-M `aggTrades`, which has real volume) with `trading-engine fetch`, one day first, then the range.
 - To explore or to cover long periods cheaply, fetch with `--stream bars_1m`: it stores one-minute bars (with their tick count) instead of the trades, a few KB per day, and the experiments read it at any cadence that is a whole number of minutes.
-- Other free providers (Dukascopy, HistData, TrueFX, Tickstory, ForexSB, a platform export) deliver files that the user downloads. They enter through `generic_csv` (format in the `add-source` skill) and only on a market that is `implemented`. If the market is not, say so; never bypass the check.
-- Their forex volume is usually a tick count. Real volume is the rule; tick volume (`volume_ticks`) is used only if no source gives real volume and the user authorizes it (`data-schema`).
+- Other free providers (Dukascopy, HistData, TrueFX, Tickstory, ForexSB, a platform export) deliver files that the user downloads. Trades or quotes enter through `generic_csv`, one-minute OHLCV bars through `generic_bars_csv` (fetched with `--stream bars_1m`); formats in the `add-source` skill. Both work only on a market that is `implemented`. If the market is not, say so; never bypass the check.
+- Their forex and CFD volume is usually a tick count (`generic_bars_csv` always is). Real volume is the rule; tick volume (`volume_ticks`) is used only if no source gives real volume and the user authorizes it (`data-schema`).
 - Never use paid sources without the user's authorization.
+
+**Markets that close.** Bars are built on a continuous 24x7 grid: a bar without trades is filled with the last close and zero volume, so on a 24x5 market such as `otc_cfd` every weekend and every daily break is a run of flat bars. The backtest fills orders only on tradable bars, those that traded inside the market's session. An entry or exit wanted during a closed market waits for the first bar that trades and fills at its open, where the weekend gap lands, and stops are not checked until then. Therefore:
+- `signals` decides on what it sees. The side wanted on the last bar before the reopening is the one that executes, so a strategy that reads flat bars is acting on stale data. A strategy that wants to be flat over the weekend says so and exits on the last bar that trades.
+- Windows, counts and slopes are measured over bars that traded (filter on `volume > 0` before the rolling operation), or the strategy says why the closed hours belong in them. An RSI or a slope that runs across a weekend of flat bars measures the calendar, not the market.
+- The backtest reports how many bars of the validation windows were not tradable.
+- Funding (crypto perpetuals) and swap (`otc_cfd`) are not modeled: results exclude them and say so.
 
 **Style and timeframes.** A strategy reads the market at one scale or at several, from the macro to the micro, the way a discretionary trader does. If the user names the timeframes, use them. If not, choose them from the style and the hypothesis, and say what you chose and why. The timeframes come from `catalog/timeframes.yaml`.
 
@@ -47,16 +53,18 @@ def trend_4h(bars):
     forming = mtf.forming_bars(bars, BASE, "4h")             # the 4h candle in progress: 4h_open, 4h_high, 4h_close...
     ema = mtf.on_closed(bars, BASE, "4h",                    # an indicator on the closed 4h bars, held between closes
                         lambda s: s.select(pl.col("close").ewm_mean(span=50, adjust=False).alias("ema_50")))
-    atr_15m = bars.select(atr_expr())["atr"]                 # ATR of the entry timeframe, as the risk profile measures it
-    return pl.DataFrame({"gap_atr_4h": (forming["4h_close"] - ema["4h_ema_50"]) / atr_15m})
+    return pl.DataFrame({"4h_gap_ema_50": forming["4h_close"] / ema["4h_ema_50"] - 1})
 ```
+
+To measure a distance in ATR of the entry timeframe, the same ATR the backtest uses for stops and size, divide by `trading_engine.indicators.atr(bars, period)` with the `volatility.period` of the risk profile.
 
 - `forming_bars(bars, base, higher)`: the higher bar that contains each row, aggregated up to that row (open, running high and low, close so far, volume so far, `bars_in_bucket`).
 - `closed_bars(bars, base, higher)`: the last higher bar already closed at each row, held until the next close (null until the first complete one).
 - `on_closed(bars, base, higher, indicator)`: runs a causal `indicator(series)` on the series of closed higher bars and aligns its columns to the decision rows. Use it for EMA, RSI, ATR of the higher timeframe or a volume trend; combine it with `forming_bars` when the strategy also reads the candle in progress.
-- Name every feature with its timeframe (`ema_50_4h`, `rsi_delta_5_1h`), and declare the lookback in decision bars in `setup.yaml`: a 50-bar EMA on 4h over a 15m entry is 800 bars.
+- Higher bars follow the UTC grid: a 1d bar runs from 00:00 to 24:00 UTC, not along the forex trading day that starts at 22:00 UTC, and on a market that closes it includes the flat bars of the break (see Markets that close). Say so in `strategy.md` when the strategy reads a daily view of such a market.
+- Name every feature with its timeframe as a prefix, the convention of the helpers (`4h_ema_50`, `1h_rsi_delta_5`), and declare the lookback in decision bars in `setup.yaml`: a 50-bar EMA on 4h over a 15m entry is 50 x 16 = 800 bars, 816 when the data starts in the middle of a 4h bar (that first bar is never closed).
 - The causality checks of the engine (`LookAheadError`) recompute everything on truncated histories, so a view that reads the future is refused, forming bars included. Add to `test_strategy.py` the same truncation test the single-timeframe strategies have.
-- Tests of an experiment that imports `trading_engine` run with the engine's interpreter and `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/engine"`.
+- Run the tests of an experiment with `trading-engine test experiments/<name>`: it uses the engine's interpreter, where `trading_engine` is importable.
 - **The stack is part of the pre-registration.** The timeframes, the analysis on each and the view (forming or closed) are fixed in `strategy.md` before the backtest, because each alternative stack is a different strategy and a trial for the Deflated Sharpe. Counting entries to choose a threshold is allowed, as for any strategy; trying stacks until one works is not.
 - A wider stack multiplies the degrees of freedom: add a timeframe only if you can say what it sees that the others do not.
 
@@ -100,24 +108,24 @@ Examples of links worth stating (they are examples, not a menu): a risk asset ag
 - *Regime.* Assets that usually move together carry information when that stops being true. A fall or a sign change in the rolling correlation of a strongly correlated pair, measured against its own longer baseline, suggests that the regime changed, and it is a reason to stand aside, to cut size or to switch the rule. Describe it as a progression, in line with the rest of the skill: the correlation of the last N returns minus the correlation of the previous M, not the level of the correlation on one date.
 
 **Data comes first.** Before designing anything around another asset:
-1. Check what is stored (`trading-engine assets`, `trading-engine check-data <SYMBOL>`).
+1. Check what is stored (`trading-engine assets`, `trading-engine check-data <SYMBOL>`, with `--stream bars_1m` for a minute store).
 2. If the data is missing, ask the user: either they download it, or the agent downloads it from a free source the engine implements (`trading-engine fetch`, one day first, then the range). Say which symbol, period, cadence and source. Never use paid sources without authorization.
 3. Files from other providers enter through `generic_csv`, and only on a market that is `implemented`. If the market is not implemented, say so and stop there: never bypass the check, and never replace a series with a proxy, a remembered value or an invented one.
 4. Do not start the experiment until the second asset's data covers the same period as the traded asset's, holdout excluded.
 
 **The reference asset is context only.** It is never traded, simulated or backtested: it stays out of `universe.symbols`, the backtest keeps simulating the one asset the strategy trades, and the reference asset only feeds the correlation (or beta, or lead-lag) that the strategy reads as extra information. Computing that correlation in `features.py` is fine: the strategy needs nothing more from the second asset.
 
-**How to do it without look-ahead.** The causality checks of the engine truncate the bars of the traded asset and recompute the features. They also cover the reference asset if, and only if, the feature loads the reference data up to the last timestamp of the bars it received and not a day further:
-- Load the reference bars at the entry timeframe (or from its `bars_1m` store, which is much cheaper than the trades) from one cadence before the first timestamp of the received bars up to their last timestamp (bars are stamped with their close, and `load_bars` excludes its end), with `catalog.resolve` and `data.load.load_bars`. A truncated history then truncates the reference series too, and a correlation that reads the future is refused like any other feature. The reference asset must be declared in the workspace (`/trading:add-asset`) to be resolved.
-- Keep the loading in one place (the experiment's `features.py`) and cache it, because the checks recompute the family several times.
-- Join on the close time with the last value at or before the decision close (backward as-of join). With the same 24x7 clock the grids coincide; with another calendar, set a maximum staleness and treat an older value as missing.
-- Run `trading-engine check-data <REFERENCE>`: the engine checks the coverage of the traded asset only. Write the coverage and source of the reference data in `research.md`, because the identity of a run hashes the traded asset's data and a re-downloaded reference series would not change it (use `--rerun` after replacing it).
+**How to do it without look-ahead.** The causality checks of the engine truncate the bars of the traded asset and recompute the features. They also cover the reference asset if, and only if, the feature reads the reference series up to the last timestamp of the bars it received and not one bar further:
+- `data.load.load_bars(res, start, end, "time", cadence)` reads whole UTC days: it drops the time of `start` and `end` and loads the days in `[start day, end day)`. Passing the last timestamp as `end` therefore loses that whole day, which the checks report as a `LookAheadError` (or as an empty range when the cut falls on the first day). Load the reference at the entry timeframe (or from its `bars_1m` store, much cheaper than the trades) with `start = first_ts - cadence` and `end = (last_ts - cadence).date() + 1 day`, the day after the one in which the last bar opened (bars are stamped with their close, so a bar stamped 00:00 belongs to the previous day), and then keep only the rows with `ts <= last_ts`. Resolve the reference with `catalog.resolve`; it must be declared in the workspace (`/trading:add-asset`).
+- Keep the loading in one place (the experiment's `features.py`, which `strategy.py` imports if the rules need the reference too) and cache the full range, filtering it on each call, because the checks recompute the family several times.
+- Join on the close time with the last value at or before the decision close (backward as-of join). The grids always coincide because every asset is filled to a 24x7 grid, so a filled bar of a closed market looks fresh: measure staleness from the last reference bar with `volume > 0`, set a maximum, and treat an older value as missing.
+- Run `trading-engine check-data <REFERENCE>` (with the stream it is stored in): the engine checks the coverage of the traded asset only. Write the coverage and source of the reference data in `research.md`, because the identity of a run hashes the traded asset's data and a re-downloaded reference series would not change it (use `--rerun` after replacing it).
 - Add to `test_strategy.py` the truncation test, on the correlation columns as well.
 
 **Rules for the analysis:**
 - Correlate returns over a declared window, never price levels.
 - At a decision close the other asset contributes only what was published at or before that close. Calendars differ (24x7 crypto, 24x5 currencies, exchange hours, daily series published with delay): a stale value is stale, and a daily close that is published after the decision bar does not exist yet.
-- A rolling correlation is noisy: its standard error is about 1/sqrt(N), so a window of 60 observations has a standard error of about 0.13 and a change of 0.2 is hardly distinguishable from noise. State the window and what difference counts as a break, and fix them in `strategy.md` before the backtest, estimated on training windows only.
+- A rolling correlation is noisy, and its noise depends on its level: the standard error is about (1 - ρ²)/sqrt(N), 0.13 for ρ near 0 over 60 observations but 0.05 for ρ = 0.8, and the difference between two windows is about sqrt(2) times noisier than either. Compare correlations on the Fisher scale, z = atanh(ρ), whose standard error is 1/sqrt(N - 3) whatever the level. State the window and what difference counts as a break, and fix them in `strategy.md` before the backtest, estimated on data before the first validation window (see Frozen parameters).
 - The pair, the window and the thresholds are part of the pre-registration; trying pairs until one works is data mining.
 - Say in `strategy.md` where the other asset trades (its session and market), what its volume means (an index has none), and what it costs to read it (nothing is traded on it).
 
@@ -131,7 +139,7 @@ implementations and pitfalls: `references/quant-methods.md`.
 
 ```text
 Kalman   x̂_t = x̂_{t-1} + K_t (z_t − x̂_{t-1})        denoised latent state and gap to price
-GARCH    σ²_{t+1} = ω + α r²_t + β σ²_t              one-step volatility forecast
+GARCH    σ²_{t+1} = ω + α ε²_t + β σ²_t, ε = r − μ   one-step volatility forecast
 HMM      a_ij = P(S_t = j | S_{t-1} = i)             filtered regime probabilities
 MC       E[R] ≈ (1/N) Σ R_i                           distribution of outcomes, not the mean
 Bayes    P(A|B) = P(B|A) P(A) / P(B)                 sequential probability that the edge is real
@@ -139,15 +147,24 @@ Bayes    P(A|B) = P(B|A) P(A) / P(B)                 sequential probability that
 
 | Tool | In this plugin | Hard rule |
 |---|---|---|
-| Kalman filter | `features.py` family (`kalman_gap`, `kalman_slope`) | Parameters from training; filtered state only, never the RTS smoother |
-| GARCH(1,1) | `features.py` state family; sizing and stop context | Fit on training, filter forward; a volatility forecast is not directional |
-| HMM | `features.py` state family; regime gating | Training-fit, filtered probabilities only; align states across folds |
+| Kalman filter | `features.py` family (`kalman_gap`, `kalman_slope`) | Frozen parameters; filtered state only, never the RTS smoother |
+| GARCH(1,1) | `features.py` state family; entry gate (stops and size stay the profile's ATR) | Frozen fit, filter forward; a volatility forecast is not directional |
+| HMM | `features.py` state family; regime gating | Frozen fit, filtered probabilities only; align states if refitted |
 | Monte Carlo | Backtest baselines plus a block bootstrap of trades | Resample blocks, not i.i.d.; report percentiles and ruin probability |
 | Bayesian | Prior and updating rule in `research.md`; threshold in `strategy.py` | Pre-register the prior; never condition on validation |
 
 The order matters: signal and economic mechanism first, these tools second. Every parameter is
-estimated inside the training window, every state is filtered (never smoothed), every configuration
-is a trial for the Deflated Sharpe, and the sealed holdout is not read.
+frozen as below, every state is filtered (never smoothed), every configuration is a trial for the
+Deflated Sharpe, and the sealed holdout is not read.
+
+**Frozen parameters.** `strategy.py` and `features.py` are one set of rules evaluated on every
+validation window, and the folds roll: the training window of a fold overlaps the validation
+windows of the folds before it. A parameter fitted on a later fold's training window has therefore
+seen an earlier validation window. Fit every frozen value (a threshold, Kalman Q and R, GARCH or
+HMM parameters, a correlation window or break, an embedded model) on data that ends before the
+first validation window, such as the training window of the first fold (`check-experiment` prints
+the plan), or estimate it causally on an expanding window. Write in `features.py` or `strategy.py`
+the period it was fitted on.
 
 ## Models
 
@@ -176,8 +193,8 @@ Families and when each one fits:
 Rules for every model, implemented or proposed:
 
 - It trains walk-forward inside the fold plan. Scaling, feature selection and early stopping are fitted on the training window only.
-- It is judged first by the label's metric (rank IC with HAC for `return`, AUC and accuracy for `direction`) and only then, through `strategy.py`, by the strategy metrics.
-- It never sees the holdout. One configuration is one trial for the Deflated Sharpe.
+- It is judged first by the label's metric (rank IC with HAC for `return`, AUC and accuracy for `direction`). `trading-engine run` stops there: its predictions never reach the backtest, which simulates only the rules of `strategy.py`. A model reaches the strategy metrics only if `strategy.py` embeds it frozen (see Frozen parameters), and then it is part of the rules.
+- It never sees the holdout. One configuration is one trial. The Deflated Sharpe of the backtest counts the logged backtests only, not the menu entries of `run`, so add the configurations tried in `run` to `trials` in `strategy.md` and report both.
 - Deterministic seeds and pinned versions, recorded in `research.md`. A library upgrade that changes the run id is a new experiment version.
 - Deep learning and reinforcement learning are not in the engine yet. Adding one means a new estimator in `engine/trading_engine/models.py`, its tests and a new setup version; say that it is an extension and never report results from a model that was not run.
 
@@ -188,7 +205,7 @@ Order of escalation: linear, then gradient boosting on tabular features, then a 
 Before proposing anything, read every `experiments/*/strategy.md` of the workspace: the header, the description and the conclusions.
 - A strategy is the same if its indicators, entry logic and exit logic match, whatever the parameter values. Changing a parameter or the asset is a re-test of the same strategy, not a new one, unless the user asks for it.
 - A rejected strategy is not proposed again, and neither is one that only renames or reorders the same rules.
-- Trials accumulate across runs. The Deflated Sharpe uses the number of trials of all earlier strategies tested on the same asset and period, plus the current ones.
+- Trials accumulate across runs. The Deflated Sharpe counts every backtest logged on the same symbol over an overlapping period, from earlier strategies and from the current ones (step 8).
 
 ## Loop
 
@@ -210,14 +227,23 @@ Before proposing anything, read every `experiments/*/strategy.md` of the workspa
    - Only values allowed by `mapping.position_state_space` (`long_only`, `short_only`, `long_short`).
    - The strategy gives the direction. Entry timing (next open), ATR stops and targets, size, costs and kill switches come from `setup.yaml` and `risk_profile.yaml`, and the backtest applies them the same way to every strategy. A strategy never loosens them. Run `trading-engine check-risk`.
    - Every filter in the rules is part of the strategy's signature and a degree of freedom.
-7. **Test the rules** in `test_strategy.py`, with the engine's interpreter: fixtures with known outcomes, and a look-ahead test (recompute on a truncated history and compare the past). They must pass.
+   - The engine imports `strategy.py` by its path, without putting the experiment folder on `sys.path`, so `import features` fails. When the rules reuse the feature families, load the sibling file by path:
+     ```python
+     import importlib.util
+     from pathlib import Path
+
+     _spec = importlib.util.spec_from_file_location("<name>_features", Path(__file__).with_name("features.py"))
+     features = importlib.util.module_from_spec(_spec)
+     _spec.loader.exec_module(features)
+     ```
+7. **Test the rules** in `test_strategy.py`, loading `strategy.py` by path the same way: fixtures with known outcomes, and a look-ahead test (recompute on a truncated history and compare the past). Run them with `trading-engine test experiments/<name>`; they must pass.
 8. **Backtest** with `trading-engine backtest experiments/<name>` (`/trading:backtest`). It is the shared harness of the engine, so every strategy is simulated the same way and results compare:
-   - Data in `[data_start, holdout start)`; the holdout is never read. Evaluated on the validation windows of the fold plan of the primary label. Parameters are fixed in `strategy.md` before looking at validation, or chosen on the training windows only.
-   - Fills at the next bar's open, ATR stop and target fixed at entry, stop first when both are touched, fixed fractional sizing rounded down to the lot step (below the minimum lot the trade is skipped and counted), fees and slippage from `setup.yaml`, losing-streak pause and drawdown ladder from the risk profile.
+   - Data in `[data_start, holdout start)`; the holdout is never read. Evaluated on the validation windows of the fold plan of the primary label. Parameters are fixed in `strategy.md` before looking at validation, or fitted on data before the first validation window (see Frozen parameters).
+   - Fills at the open of the next bar that trades inside the session, ATR stop and target fixed at entry, stop first when both are touched, fixed fractional sizing rounded down to the lot step (below the minimum lot the trade is skipped and counted), fees and slippage from `setup.yaml`, losing-streak pause and drawdown ladder from the risk profile.
    - It needs `costs.slippage_bps` (the estimated half spread, with `estimated_half_spread`) and the contract specification of the symbol in `risk_profile.yaml` (`account.symbols`). **Ask the user for the specification** (contract size, minimum lot, lot step, maximum lot, leverage if used); never assume it.
-   - Reports the cost sweep and the break-even cost, the same signal at random timing with the same exits (the baseline for entries that carry no edge), holding with the same exposure, and the Deflated Sharpe.
-   - One symbol per experiment. Trailing stop and partial closes are not simulated: if the profile enables them the backtest refuses to run. Break-even is simulated: once price reaches `trigger_atr` in favour, the stop moves from the next bar to the cost-covering level (entry and exit fees plus slippage) plus `offset_atr` cushion. Results exclude funding.
-   - Trials accumulate by themselves: every backtest logged in any experiment of the workspace on the same symbol and an overlapping period counts for the Deflated Sharpe, including discarded ones. Any change to `strategy.py` is a new trial.
+   - Reports the cost sweep and the break-even cost, the same signal at random timing with the same exits (the baseline for entries that carry no edge), holding the strategy's average net exposure (short when it was net short), and the Deflated Sharpe.
+   - One symbol per experiment. Trailing stop and partial closes are not simulated: if the profile enables them the backtest refuses to run. Break-even is simulated: once price reaches `trigger_atr` in favour, the stop moves from the next bar to the cost-covering level (entry and exit fees plus slippage) plus `offset_atr` cushion. Results exclude funding and swap. Closed sessions and bars without trades fill nothing (see Markets that close).
+   - Trials accumulate by themselves: every backtest logged in any experiment of the workspace on the same symbol and an overlapping period counts for the Deflated Sharpe, including discarded ones. Any change to `strategy.py` or `features.py` is a new trial.
 9. **Judge** with the criterion below.
 10. **Review.** The `bias-reviewer` agent reviews any strategy before it is called profitable; the `results-analyst` agent interprets the numbers.
 11. **Document.** Complete the conclusions in `strategy.md` and set its status, also when it is rejected. Rejections are information for the next run. Then add the strategy to `strategy-results.md` (section below).
@@ -248,7 +274,7 @@ style: <scalping | day trading | swing>
 timeframe: <cadence>
 assets: [<SYMBOL>]
 volume: <real | ticks>
-trials: <configs counted for the Deflated Sharpe, this strategy only>
+trials: <this strategy only: its backtests plus the model configurations tried in run>
 ---
 # <descriptive name>
 
@@ -268,13 +294,13 @@ Each feature, its timeframe, its lookback window, its time unit, and why the pro
 Entry, exit, filters, how volume confirms, parameters and their pre-registered values.
 
 ## Data
-Asset, source, period, cadence, folds.
+Asset, market and its session, source, period, cadence, folds, and the period any frozen parameter was fitted on.
 
 ## Expected risks
 How it fails (failure modes of the strategy map).
 
 ## Conclusions   <!-- written when the run ends -->
-Metrics per fold, trades, costs, break-even cost, skipped signals, accumulated trials, Deflated Sharpe, comparison with the baselines, verdict and what was learned. Say that results exclude funding, which spread was used, and whether volume was real or ticks.
+Metrics per fold, trades, costs, break-even cost, skipped signals, accumulated trials, Deflated Sharpe, comparison with the baselines, verdict and what was learned. Say that results exclude funding and swap, which spread was used, and whether volume was real or ticks.
 ```
 
 ## `strategy-results.md`
