@@ -1,9 +1,11 @@
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import numpy as np
 import polars as pl
 import pytest
 
+from trading_engine.backtest.analysis import hold_baseline
 from trading_engine.backtest.simulator import (
     Bars, ContractSpec, Costs, LadderLevel, SimConfig, barrier_fill, position_quantity, simulate,
 )
@@ -58,6 +60,48 @@ def test_gap_through_the_stop_fills_at_the_open():
     (t,) = simulate(b, 0, 6, cfg()).trades
     assert (t.reason, t.exit_price) == ("stop_loss", 97.0)
     assert t.net == pytest.approx(-15.0)
+
+
+def test_entry_waits_for_the_next_tradable_bar_and_fills_at_its_open():
+    # Decision at bar 0; bars 1-2 are a closed market, so the entry fills at the open of bar 3.
+    b = replace(bars(opens=[100, 100, 100, 104, 104, 104], highs=[100, 100, 100, 105, 104, 104],
+                     lows=[100, 100, 100, 103.5, 104, 104], closes=[100, 100, 100, 104, 104, 104], side=[1] * 6),
+                tradable=np.array([True, False, False, True, True, True]))
+    (t,) = simulate(b, 0, 6, cfg()).trades
+    assert (t.entry_bar, t.entry_price) == (3, 104.0)
+
+
+def test_closed_bar_does_not_touch_the_stop_and_the_reopening_gap_does():
+    # Long from bar 1 at 100 (stop 98). Bars 2-3 print below the stop but are not tradable; the first
+    # tradable bar opens at 96, through the stop, and the stop fills there.
+    b = replace(bars(opens=[100, 100, 97.5, 97.5, 96, 96], highs=[100, 100.5, 97.5, 97.5, 96, 96],
+                     lows=[100, 99.5, 97.5, 97.5, 95, 96], closes=[100, 100, 97.5, 97.5, 96, 96], side=[1, 1, 1, 1, 0, 0]),
+                tradable=np.array([True, True, False, False, True, True]))
+    (t,) = simulate(b, 0, 6, cfg()).trades
+    assert (t.reason, t.exit_bar, t.exit_price) == ("stop_loss", 4, 96.0)
+
+
+def test_signal_exit_waits_for_the_next_tradable_bar():
+    b = replace(bars(opens=[100, 100, 100, 100, 103, 103], highs=[100, 100, 100, 100, 103, 103],
+                     lows=[100, 100, 100, 100, 103, 103], closes=[100, 100, 100, 100, 103, 103], side=[1, 1, 0, 0, 0, 0]),
+                tradable=np.array([True, True, True, False, True, True]))
+    (t,) = simulate(b, 0, 6, cfg()).trades
+    assert (t.reason, t.exit_bar, t.exit_price) == ("signal", 4, 103.0)
+
+
+def test_exposure_is_signed_by_the_side_of_the_position():
+    long = simulate(bars(opens=flat(), highs=flat(), lows=flat(), closes=flat(), side=[1] * 6), 0, 6, cfg())
+    short = simulate(bars(opens=flat(), highs=flat(), lows=flat(), closes=flat(), side=[-1] * 6), 0, 6, cfg())
+    assert long.exposure[2] > 0 and short.exposure[2] == pytest.approx(-long.exposure[2])
+
+
+def test_hold_baseline_follows_the_sign_of_the_net_exposure_from_the_first_tradable_open():
+    b = bars(opens=[100, 100, 105, 110], highs=[100, 100, 105, 110], lows=[100, 100, 105, 110],
+             closes=[100, 100, 105, 110], side=[0] * 4)
+    assert hold_baseline(b, [(0, 4)], cfg(), 0.5) == pytest.approx(0.05)
+    assert hold_baseline(b, [(0, 4)], cfg(), -0.5) == pytest.approx(-0.05)
+    closed_start = replace(b, tradable=np.array([False, False, True, True]))
+    assert hold_baseline(closed_start, [(0, 4)], cfg(), 0.5) == pytest.approx(0.5 * (110 / 105 - 1))
 
 
 def test_short_mirrors_the_long():

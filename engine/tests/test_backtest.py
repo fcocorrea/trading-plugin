@@ -193,23 +193,6 @@ def test_cost_sweep_at_the_assumed_cost_reproduces_the_backtest(planted):
     assert result["cost_sweep"][1]["net_return"] == pytest.approx(result["summary"]["net_return"])
 
 
-def test_atr_ignores_bars_without_trades():
-    import polars as pl
-
-    from trading_engine.backtest.runner import _atr
-
-    bars = pl.DataFrame({
-        "open": [10.0, 10.0, 10.0, 12.0, 12.0], "high": [11.0, 10.0, 10.0, 14.0, 13.0],
-        "low": [9.0, 10.0, 10.0, 11.0, 12.0], "close": [10.0, 10.0, 10.0, 12.0, 12.0],
-        "volume": [5.0, 0.0, 0.0, 5.0, 5.0],
-    })
-    atr = _atr(bars, 2)
-    # true ranges of the traded bars: 2 (first), 4 (gap from 10 to a high of 14), 1 -> means of two: nan, 3, 2.5
-    assert atr[0] != atr[0]
-    assert atr[3] == pytest.approx(3.0) and atr[4] == pytest.approx(2.5)
-    assert atr[1] != atr[1] or atr[1] == atr[0]
-
-
 def test_missing_contract_specification_asks_the_user(planted):
     _risk_profile(planted, spec=False)
     with pytest.raises(TradingError, match="Ask the user"):

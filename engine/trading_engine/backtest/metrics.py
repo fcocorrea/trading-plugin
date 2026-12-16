@@ -59,7 +59,7 @@ def summarize(results: list[SimResult], initial: float, bars_per_year: int) -> d
     fees = sum(t.fees for t in trades)
     slippage = sum(t.slippage for t in trades)
     net = sum(t.net for t in trades)
-    exposure = float(np.mean(np.concatenate([r.exposure for r in results]))) if results else 0.0
+    signed_exposure = np.concatenate([r.exposure for r in results]) if results else np.zeros(1)
     return {
         "net_return": compound(folds),
         "fold_returns": folds,
@@ -78,7 +78,8 @@ def summarize(results: list[SimResult], initial: float, bars_per_year: int) -> d
         "gross_pnl": net + fees + slippage,
         "fees": fees,
         "slippage": slippage,
-        "avg_exposure": exposure,
+        "avg_exposure": float(np.mean(np.abs(signed_exposure))),
+        "avg_net_exposure": float(np.mean(signed_exposure)),
         "skipped_min_lot": sum(r.skipped_min_lot for r in results),
         "skipped_invalid_stop": sum(r.skipped_invalid_stop for r in results),
         "halted": [r.halted for r in results if r.halted],

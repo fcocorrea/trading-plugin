@@ -202,7 +202,7 @@ Si el experimento incluye un `strategy.py` con `signals(bars)` (la posición des
 trading-engine backtest experiments/mi_estrategia
 ```
 
-Requisitos: `costs.slippage_bps` en `setup.yaml` (con `estimated_half_spread`, el medio spread estimado) y, en `risk_profile.yaml`, las especificaciones de contrato del símbolo en `account.symbols` (tamaño de contrato, lote mínimo, paso de lote, lote máximo). Si faltan, el agente te las pide; nunca las supone. El informe trae retorno neto por fold, trades, costos, barrido de costos y costo de equilibrio, la misma señal con timing aleatorio, mantener con la misma exposición, el Deflated Sharpe con los trials acumulados del workspace y cada criterio de rentabilidad. Los backtests idénticos se reutilizan; cualquier cambio en `strategy.py` es un trial nuevo.
+Requisitos: `costs.slippage_bps` en `setup.yaml` (con `estimated_half_spread`, el medio spread estimado) y, en `risk_profile.yaml`, las especificaciones de contrato del símbolo en `account.symbols` (tamaño de contrato, lote mínimo, paso de lote, lote máximo). Si faltan, el agente te las pide; nunca las supone. El informe trae retorno neto por fold, trades, costos, barrido de costos y costo de equilibrio, la misma señal con timing aleatorio, mantener la misma exposición neta (corta si la estrategia fue neta corta), el Deflated Sharpe con los trials acumulados del workspace y cada criterio de rentabilidad. Solo se ejecutan órdenes en barras con operaciones dentro de la sesión del mercado: con el mercado cerrado (fines de semana y pausa diaria en `otc_cfd`) la orden espera a la primera barra que opera y se llena en su apertura, con el gap incluido. Los backtests idénticos se reutilizan; cualquier cambio en `strategy.py` es un trial nuevo.
 
 ### 12. Revisar sesgos y mantener el holdout sellado
 
@@ -223,7 +223,7 @@ Todos los argumentos son opcionales: lo que falte lo elige o lo propone el agent
 2. Lee las estrategias que ya evaluaste (`experiments/*/strategy.md`) para no repetirlas.
 3. Plantea una estrategia con hipótesis económica, usando volumen para medir la confianza de los movimientos e indicadores técnicos (medias móviles, osciladores, VWAP, bandas, velas). La referencia es Murphy: `content/skills/strategy-discovery/references/murphy.md`.
 4. Crea `experiments/<nombre_descriptivo>/` con `strategy.md` (descripción y, al final, conclusiones), `strategy.py` (las reglas), `test_strategy.py` y el experimento completo (`setup.yaml`, `training/`, `features.py`, `research.md`).
-5. Valida (`check-experiment`, `check-risk`, pruebas de las reglas), corre el backtest compartido (`backtest`) y revisa sesgos con `bias-reviewer`. Antes del backtest te pide las especificaciones de contrato del símbolo (tamaño de contrato, lote mínimo, paso de lote, lote máximo): nunca las supone.
+5. Valida (`check-experiment`, `check-risk`, pruebas de las reglas con `trading-engine test`), corre el backtest compartido (`backtest`) y revisa sesgos con `bias-reviewer`. Antes del backtest te pide las especificaciones de contrato del símbolo (tamaño de contrato, lote mínimo, paso de lote, lote máximo): nunca las supone.
 6. Si la estrategia no es rentable, documenta por qué y plantea otra distinta. Se detiene en la primera rentable o al agotar el presupuesto (8 estrategias por corrida, ajustable).
 
 «Rentable» significa, en las ventanas de validación y nunca en el holdout: retorno neto positivo tras costos, al menos 100 trades, positiva en al menos el 60% de los folds, supervivencia a costos 2x, Deflated Sharpe de al menos 0,95 con **todas** las estrategias probadas contadas como trials (también las de corridas anteriores sobre el mismo activo y período), drawdown dentro de tu escalera de riesgo y mejor que el 95% de los sorteos de la misma señal con timing aleatorio y las mismas salidas. Puede terminar con «no se encontró ninguna»; eso también se documenta. El holdout solo se evalúa una vez, y solo si tú lo pides.
@@ -258,7 +258,7 @@ La misma lista en los dos arneses; solo cambia el separador.
 | `/trading:ml4t <problema>` | `/trading/ml4t ...` | Resuelve un problema partiendo del código de referencia del libro |
 | `/trading:compare [ids]` | `/trading/compare ...` | Comparar corridas o experimentos (**pendiente**) |
 
-Los mismos pasos están disponibles en la terminal como `trading-engine <subcomando>`: `sources`, `markets`, `assets`, `root`, `fetch`, `check-data`, `check-experiment`, `run`, `backtest`, `check-risk`, `record`.
+Los mismos pasos están disponibles en la terminal como `trading-engine <subcomando>`: `sources`, `markets`, `assets`, `root`, `fetch`, `check-data`, `check-experiment`, `run`, `backtest`, `test`, `check-risk`, `record`.
 
 ## Skills y agentes
 

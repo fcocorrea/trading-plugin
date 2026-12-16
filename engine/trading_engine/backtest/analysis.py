@@ -71,11 +71,16 @@ def percentile_of(value: float, baseline_returns: list[float]) -> float:
     return float(np.mean(np.array(baseline_returns) < value))
 
 
-def hold_baseline(bars: Bars, windows: list[tuple[int, int]], cfg: SimConfig, avg_exposure: float) -> float:
-    """Long exposure matched to the strategy's average exposure, held through each window, with one
-    entry and one exit at market cost."""
+def hold_baseline(bars: Bars, windows: list[tuple[int, int]], cfg: SimConfig, net_exposure: float) -> float:
+    """The strategy's average net exposure held through each window (long when it was net long, short
+    when net short), entered at the open of the window's first tradable bar and closed at its last
+    close, with one entry and one exit at market cost."""
     returns = []
     for lo, hi in windows:
-        move = float(bars.close[hi - 1] / bars.open[lo] - 1.0)
-        returns.append(avg_exposure * move - avg_exposure * 2 * cfg.costs.one_way_bps * BPS)
+        entry = lo
+        if bars.tradable is not None:
+            traded = np.flatnonzero(bars.tradable[lo:hi])
+            entry = lo + int(traded[0]) if len(traded) else lo
+        move = float(bars.close[hi - 1] / bars.open[entry] - 1.0)
+        returns.append(net_exposure * move - abs(net_exposure) * 2 * cfg.costs.one_way_bps * BPS)
     return compound(returns)

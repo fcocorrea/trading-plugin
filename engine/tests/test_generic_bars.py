@@ -186,3 +186,22 @@ def test_otc_cfd_session_rules_and_costs():
     with pytest.raises(UnimplementedError):
         rules.settlement_events(0, 1)
     assert cfg["bars_per_year"]["4h"] == 1495
+
+
+def test_backtest_fills_only_on_bars_that_traded_inside_the_session():
+    from trading_engine.backtest.runner import _tradable
+
+    rules = build_rules(catalog.load_markets()[MARKET], {"fee_maker_bps": 0.5, "fee_taker_bps": 0.5})
+    utc = lambda *a: datetime(*a, tzinfo=timezone.utc)  # noqa: E731
+    bars = pl.DataFrame({
+        "ts": [
+            utc(2025, 1, 3, 21, 0),    # Friday, opens 20:45 before the weekly close
+            utc(2025, 1, 3, 21, 15),   # opens at the weekly close
+            utc(2025, 1, 5, 22, 15),   # opens at the Sunday open
+            utc(2025, 1, 6, 12, 0),    # inside the session, but nothing traded
+            utc(2025, 1, 6, 21, 15),   # opens in the daily break
+        ],
+        "volume": [5.0, 5.0, 5.0, 0.0, 3.0],
+    })
+    tradable = _tradable(bars, rules, 15 * 60 * 1_000_000)
+    assert tradable.tolist() == [True, False, True, False, False]

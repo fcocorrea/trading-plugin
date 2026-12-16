@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from .. import __version__, catalog, featureset
+from .. import __version__, catalog, featureset, indicators, markets
 from ..core.errors import TradingError, UnimplementedError
 from ..data.load import load_bars
 from ..experiment import Experiment, load_experiment
@@ -130,19 +130,12 @@ def _sim_config(setup: dict, profile: RiskProfile, symbol: str) -> tuple[SimConf
     return cfg, warnings
 
 
-def _atr(bars: pl.DataFrame, period: int) -> np.ndarray:
-    """Mean of the true range over `period` bars (the book's 02_exit_strategies.py), counting only bars
-    with trades: a filled-in empty bar has a true range of 0 and would shrink the ATR, and with it the
-    stops, in thin markets. The value carries forward over empty bars."""
-    previous = pl.col("close").shift(1)
-    true_range = pl.max_horizontal(
-        pl.col("high") - pl.col("low"), (pl.col("high") - previous).abs(), (pl.col("low") - previous).abs(),
-    )
-    frame = bars.select(true_range.alias("tr"), (pl.col("volume") > 0).alias("traded"))
-    traded = frame.filter(pl.col("traded")).select(pl.col("tr").rolling_mean(period)).to_series()
-    atr = np.full(frame.height, np.nan)
-    atr[np.flatnonzero(frame["traded"].to_numpy())] = traded.fill_null(float("nan")).to_numpy()
-    return pl.Series(atr).fill_nan(None).forward_fill().fill_null(float("nan")).to_numpy()
+def _tradable(bars: pl.DataFrame, rules, cadence_us: int) -> np.ndarray:
+    """Bars whose open is a real price: the bar traded and the market session is open at its open
+    (bars are stamped with their close, so a bar opens one cadence earlier)."""
+    traded = (bars["volume"] > 0).to_numpy()
+    opens_us = bars["ts"].dt.epoch("us").to_numpy() - cadence_us
+    return np.array([bool(t) and rules.is_tradable(int(o)) for t, o in zip(traded, opens_us)], dtype=bool)
 
 
 def _side(module, bars: pl.DataFrame, allowed: tuple[int, ...]) -> np.ndarray:
@@ -258,11 +251,18 @@ def run_backtest(path: str | Path, *, rerun: bool = False, draws: int = DEFAULT_
     side = _side(module, bars_df, allowed)
     _check_causality(module, bars_df, allowed, side)
     ts_us = bars_df["ts"].dt.epoch("us").to_numpy()
-    bars = Bars(ts_us, *(bars_df[c].to_numpy() for c in ("open", "high", "low", "close")),
-                _atr(bars_df, int(profile.raw["volatility"]["period"])), side)
-    windows, label = _windows(exp, ts_us)
-    timeframe = catalog.load_timeframes()[str(decision["cadence"])]
     market_cfg = catalog.load_markets()[universe["market"]]
+    tradable = _tradable(bars_df, markets.build_rules(market_cfg, setup["costs"]),
+                         int(exp.cadence.total_seconds() * 1_000_000))
+    atr = indicators.atr(bars_df, int(profile.raw["volatility"]["period"])).fill_null(float("nan")).to_numpy()
+    bars = Bars(ts_us, *(bars_df[c].to_numpy() for c in ("open", "high", "low", "close")), atr, side, tradable)
+    windows, label = _windows(exp, ts_us)
+    untradable = sum(int((~tradable[lo:hi]).sum()) for lo, hi in windows)
+    if untradable:
+        warnings.append(f"{untradable} bars of the validation windows did not trade or fall outside the "
+                        f"{market_cfg.get('session')} session: no order fills on them, pending ones wait "
+                        "for the next bar that trades")
+    timeframe = catalog.load_timeframes()[str(decision["cadence"])]
     bars_per_year = int(
         (market_cfg.get("bars_per_year") or {}).get(str(decision["cadence"]), timeframe["bars_per_year"])
     )
@@ -306,7 +306,7 @@ def run_backtest(path: str | Path, *, rerun: bool = False, draws: int = DEFAULT_
                 "initial_equity": cfg.initial_equity, "one_way_bps_assumed": cfg.costs.one_way_bps,
                 "summary": summary, "cost_sweep": sweep, "break_even_cost_bps": break_even,
                 "random_baseline": baseline,
-                "hold_baseline_return": analysis.hold_baseline(bars, windows, cfg, summary["avg_exposure"]),
+                "hold_baseline_return": analysis.hold_baseline(bars, windows, cfg, summary["avg_net_exposure"]),
             }
             log.record_backtest(rid, meta, identity, "ok", sharpe_native=summary["sharpe_native"], result=result)
         except Exception as e:  # noqa: BLE001 - every failed backtest is a logged trial, not a crash

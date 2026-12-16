@@ -36,5 +36,21 @@ def test_pending_commands_exit_with_code_2(capsys):
     assert "pending" in capsys.readouterr().err
 
 
+def test_test_command_runs_the_experiment_tests_and_returns_their_status(tmp_path):
+    passing, failing = tmp_path / "passing", tmp_path / "failing"
+    passing.mkdir()
+    failing.mkdir()
+    (passing / "test_strategy.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    (failing / "test_strategy.py").write_text("def test_broken():\n    assert False\n", encoding="utf-8")
+    assert main(["test", str(passing)]) == 0
+    assert main(["test", str(failing)]) == 1
+    assert not (passing / "__pycache__").exists() and not (passing / ".pytest_cache").exists()
+
+
+def test_test_command_without_tests_is_a_clean_error(tmp_path, capsys):
+    assert main(["test", str(tmp_path)]) == 1
+    assert "test_strategy.py" in capsys.readouterr().err
+
+
 def test_runner_imports():
     import trading_engine.runner  # noqa: F401

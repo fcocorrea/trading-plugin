@@ -18,6 +18,12 @@ currency, treated as the account currency.
 Break-even (when `break_even_trigger_atr` is set): once price reaches the trigger in favour, the
 stop moves from the next bar (never intrabar) to the smallest raw level whose market exit covers
 the entry fee, the exit taker fee and slippage, plus `break_even_offset_atr` ATR of cushion.
+
+Sessions: only tradable bars (`Bars.tradable`) fill orders or move barriers. Over a closed market
+the position is held and marked at the last real close; the first bar that trades settles whatever
+is pending at its open, which is where a weekend gap lands.
+
+`SimResult.exposure` is signed: positive when long, negative when short.
 """
 from __future__ import annotations
 
@@ -87,7 +93,13 @@ class SimConfig:
 
 @dataclass(frozen=True)
 class Bars:
-    """Arrays aligned bar by bar. `ts_us` is the bar close time; `atr` and `side` are known at that close."""
+    """Arrays aligned bar by bar. `ts_us` is the bar close time; `atr` and `side` are known at that close.
+
+    `tradable[j]` says whether orders can fill on bar j: the market is open at its open and the bar
+    traded, so its prices are real. A bar that is not tradable (a closed session, or a bar filled in
+    with the last close because nothing traded) fills nothing: a pending entry or exit waits for the
+    next tradable bar and fills at its open, and stops and targets are checked there, gap included.
+    None means every bar is tradable."""
 
     ts_us: np.ndarray
     open: np.ndarray
@@ -96,6 +108,7 @@ class Bars:
     close: np.ndarray
     atr: np.ndarray
     side: np.ndarray
+    tradable: np.ndarray | None = None
 
 
 @dataclass(frozen=True)
@@ -250,7 +263,8 @@ def simulate(bars: Bars, lo: int, hi: int, cfg: SimConfig) -> SimResult:
     j = lo
     while j < hi:
         open_, high, low, close = (float(bars.open[j]), float(bars.high[j]), float(bars.low[j]), float(bars.close[j]))
-        if j > lo:
+        tradable = bars.tradable is None or bool(bars.tradable[j])
+        if j > lo and tradable:
             target = int(bars.side[j - 1])
             if pos is not None and (halted is not None or target != pos.side):
                 cash += realize(pos, open_, "halt" if halted else "signal", j, market=True)
@@ -281,7 +295,7 @@ def simulate(bars: Bars, lo: int, hi: int, cfg: SimConfig) -> SimResult:
                                     fee, qty * abs(price - open_), be_trigger, be_stop, False)
                 else:
                     skipped += 1
-        if pos is not None:
+        if pos is not None and tradable:
             fill = barrier_fill(pos.side, open_, high, low, pos.stop, pos.take_profit)
             if fill is not None:
                 price, reason = fill
@@ -290,7 +304,7 @@ def simulate(bars: Bars, lo: int, hi: int, cfg: SimConfig) -> SimResult:
         # Break-even is updated from the bar's extreme and applies from the next bar, never intrabar,
         # so an unknown OHLC path order cannot be used to favour the position. If the original stop or
         # the target was touched on this bar, the barrier block above already settled the trade.
-        if (pos is not None and not pos.break_even_done and pos.break_even_trigger is not None
+        if (pos is not None and tradable and not pos.break_even_done and pos.break_even_trigger is not None
                 and pos.break_even_stop is not None):
             if pos.side > 0 and high >= pos.break_even_trigger:
                 pos.stop = max(pos.stop, pos.break_even_stop)
@@ -304,7 +318,7 @@ def simulate(bars: Bars, lo: int, hi: int, cfg: SimConfig) -> SimResult:
         marked = cash + (pos.side * pos.qty * (close - pos.entry_price) if pos is not None else 0.0)
         equity_curve[j - lo] = marked
         if pos is not None:
-            exposure[j - lo] = pos.qty * close / marked
+            exposure[j - lo] = pos.side * pos.qty * close / marked
         high_water = max(high_water, marked)
         level = _ladder_level(cfg.ladder, level, 1 - marked / high_water)
         if halted is None and level >= 0:

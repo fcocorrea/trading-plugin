@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import sys
+from pathlib import Path
 
 from . import __version__, catalog
 from .core.errors import TradingError
@@ -190,7 +191,8 @@ def cmd_backtest(args) -> int:
           f"skipped by minimum lot {s['skipped_min_lot']}"
           + (f" | skipped for a non-positive stop {s['skipped_invalid_stop']}" if s["skipped_invalid_stop"] else ""))
     print(f"Sharpe (annualized) {_fmt(s['sharpe_annualized'], '.2f')} | max drawdown {_pct(s['max_drawdown'])} | "
-          f"average exposure {_pct(s['avg_exposure'])}" + (f" | halted: {s['halted']}" if s["halted"] else ""))
+          f"average exposure {_pct(s['avg_exposure'])} (net {_pct(s['avg_net_exposure'], True)})"
+          + (f" | halted: {s['halted']}" if s["halted"] else ""))
     print(f"costs: fees {s['fees']:.4f} + slippage {s['slippage']:.4f} on gross {s['gross_pnl']:.4f}; "
           f"assumed one-way cost {r['one_way_bps_assumed']:.2f} bps")
     print("cost sweep (one-way bps, same mix of fees and slippage): "
@@ -203,7 +205,7 @@ def cmd_backtest(args) -> int:
         "not computable (the strategy made no trades)" if base is None else
         f"the strategy beats {base['percentile']:.0%} of {base['draws']} draws (median {_pct(base['median'], True)}, "
         f"5-95%: {_pct(base['p05'], True)} to {_pct(base['p95'], True)})"))
-    print(f"hold with the same exposure: {_pct(r['hold_baseline_return'], True)}")
+    print(f"hold the same net exposure: {_pct(r['hold_baseline_return'], True)}")
     print(f"Deflated Sharpe: {_fmt(r['deflated_sharpe'], '.3f')} with {r['trials']['count']} trials logged on "
           f"{report.symbol} over this period, across the workspace")
     for name, ok in r["criteria"]["checks"].items():
@@ -213,6 +215,27 @@ def cmd_backtest(args) -> int:
     for w in report.warnings:
         print(f"warning: {w}")
     return 0
+
+
+def cmd_test(args) -> int:
+    """Runs the experiment's test files in this interpreter, where trading_engine is importable. No
+    bytecode or pytest cache is written into the experiment folder."""
+    folder = Path(args.path)
+    if not folder.is_dir():
+        raise TradingError(f"{folder} is not an experiment folder")
+    tests = sorted(str(p) for p in folder.glob("test_*.py"))
+    if not tests:
+        raise TradingError(f"{folder} has no test_*.py: write test_strategy.py first (strategy-discovery skill)")
+    try:
+        import pytest
+    except ImportError as e:
+        raise TradingError("pytest is not installed in the engine's environment: run /trading:setup") from e
+    writes_bytecode = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        return int(pytest.main(["-q", "-p", "no:cacheprovider", "--import-mode=importlib", *tests]))
+    finally:
+        sys.dont_write_bytecode = writes_bytecode
 
 
 def cmd_check_risk(args) -> int:
@@ -300,6 +323,10 @@ def build_parser() -> argparse.ArgumentParser:
     bt.add_argument("--rerun", action="store_true", help="simulate again even if an identical backtest exists")
     bt.add_argument("--draws", type=int, default=200, help="random-timing baseline draws (default 200)")
     bt.set_defaults(func=cmd_backtest)
+
+    ts = sub.add_parser("test", help="run the tests of an experiment (its test_*.py) with the engine's interpreter")
+    ts.add_argument("path", help="experiment folder")
+    ts.set_defaults(func=cmd_test)
 
     k = sub.add_parser("check-risk", help="validate the personal risk profile of the workspace")
     k.add_argument("path", nargs="?", help="risk_profile.yaml (default: <workspace>/risk_profile.yaml)")
