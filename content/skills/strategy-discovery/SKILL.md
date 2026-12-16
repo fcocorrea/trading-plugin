@@ -1,6 +1,9 @@
 ---
 name: strategy-discovery
 description: Discovers profitable trading strategies from data. Picks or takes the asset, timeframes and style (scalping, day trading, swing), on a single timeframe or on several at once (a macro view, a setup view and an entry view), and optionally reads another asset as context (cross-asset correlation), proposes strategies built on volume and technical indicators (moving averages, oscillators, VWAP, bands, candles; Murphy's technical analysis), implements each one in Python, backtests it with costs, and repeats with a fixed budget without repeating strategies already evaluated. Use when the user asks to find, discover or propose a profitable strategy, or to backtest a technical-indicator strategy.
+{{#claude}}
+user-invocable: false
+{{/claude}}
 ---
 # Strategy discovery
 
