@@ -1,10 +1,10 @@
 # Resultados del descubrimiento de estrategias
 
-Resumen de las 50 estrategias evaluadas hasta el 2026-12-16 con el flujo `/trading:discover` del plugin, sobre BTCUSDT, LINKUSDT y ETHUSDT perpetuos (Binance USD-M) y oro OTC XAUUSDc (Dukascopy 1m). Es investigación y simulación, no una recomendación de inversión. **Ninguna estrategia cumplió los criterios de rentabilidad.** En BTC/LINK tres quedaron inconclusas con 6 de 7 criterios (20, 23 y 25) y todas fallan el mismo: el Deflated Sharpe; la ronda LINKUSDT (29 a 36) no añadió ninguna rentable. En la ronda nueva de oro (37 a 44, 900 días de validación) la mejor, la 44 (`gold_hma_trend_volume_4h`), queda **inconclusa con 6 de 7 criterios**: +8,06% neto, 214 trades, 22/30 ventanas positivas, break-even 10,4x, percentil aleatorio 98%, pero Deflated Sharpe 0,940 < 0,95; la 40 (`gold_rolling_vwap_trend_4h`) pasa 5 de 7 (+10,86% neto, 19/30 ventanas, DSR 0,881, aleatorio 88%). En la ronda de ETHUSDT (45 a 48, 900 días) la 47 (`intraday_momentum_us_session_1h`) queda **inconclusa con 6 de 7 criterios**: +10,22% neto, 111 trades, break-even de 18,95 bps y dirección confirmada por un control invertido, pero Deflated Sharpe 0,797 < 0,95. Ninguna es rentable según los criterios.
+Resumen de las 58 estrategias evaluadas hasta el 2026-12-16 con el flujo `/trading:discover` del plugin, sobre BTCUSDT, LINKUSDT y ETHUSDT perpetuos (Binance USD-M), oro OTC XAUUSDc y EURUSDc OTC (Dukascopy 1m). Es investigación y simulación, no una recomendación de inversión. **Ninguna estrategia cumplió los criterios de rentabilidad.** En BTC/LINK tres quedaron inconclusas con 6 de 7 criterios (20, 23 y 25) y todas fallan el mismo: el Deflated Sharpe; la ronda LINKUSDT (29 a 36) no añadió ninguna rentable. En la ronda nueva de oro (37 a 44, 900 días de validación) la mejor, la 44 (`gold_hma_trend_volume_4h`), queda **inconclusa con 6 de 7 criterios**: +8,06% neto, 214 trades, 22/30 ventanas positivas, break-even 10,4x, percentil aleatorio 98%, pero Deflated Sharpe 0,940 < 0,95; la 40 (`gold_rolling_vwap_trend_4h`) pasa 5 de 7 (+10,86% neto, 19/30 ventanas, DSR 0,881, aleatorio 88%). En la ronda de ETHUSDT (45 a 48, 900 días) la 47 (`intraday_momentum_us_session_1h`) queda **inconclusa con 6 de 7 criterios**: +10,22% neto, 111 trades, break-even de 18,95 bps y dirección confirmada por un control invertido, pero Deflated Sharpe 0,797 < 0,95. En la ronda EURUSDc (51 a 58, 8 estrategias de 1h, 900 días) las ocho quedaron **rechazadas**: ninguna tuvo neto positivo después de costos (entre -0,16% y -1,88%); la mejor en neto fue la 53 (`eurusd_asia_williams_reversion_1h`, -0,16%) y la 55 (`eurusd_vortex_trend_1h`) tuvo el mejor IC del run (+0,051, t 3,28) con neto -0,42%. Ninguna de las 58 es rentable según los criterios.
 
-Los experimentos completos (reglas, features, tests, conclusiones y registro de ejecuciones) viven en los workspaces locales de investigación: `C:\trading-lab\experiments\<nombre>` para las estrategias 1 a 28 y 45 a 50, y `C:\Users\franc\OneDrive\Escritorio\Proyectos\Trading\trading-lab\experiments\<nombre>` para las estrategias 29 a 44. No están en este repositorio. Este documento recoge sus cifras y conclusiones. La metodología de evaluación y los criterios de rentabilidad están en el [Anexo A](#anexo-a-cómo-se-evaluó).
+Los experimentos completos (reglas, features, tests, conclusiones y registro de ejecuciones) viven en los workspaces locales de investigación: `C:\trading-lab\experiments\<nombre>` para las estrategias 1 a 28 y 45 a 50, y `C:\Users\franc\OneDrive\Escritorio\Proyectos\Trading\trading-lab\experiments\<nombre>` para las estrategias 29 a 44 y 51 a 58. No están en este repositorio. Este documento recoge sus cifras y conclusiones. La metodología de evaluación y los criterios de rentabilidad están en el [Anexo A](#anexo-a-cómo-se-evaluó).
 
-## 1. Resultados de las 50 estrategias
+## 1. Resultados de las 58 estrategias
 
 | # | Estrategia | TF | Ventanas | Trades | Neto | Rentabilidad anual | Break-even | Folds + | Aleatorio | DSR | IC (t) | Estado |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -59,6 +59,14 @@ Los experimentos completos (reglas, features, tests, conclusiones y registro de 
 | 48 | `flow_absorption_daily_trend_1h` | 1h | 30 | 120 | -7,69% | -3,19% | 0 bps | 5/30 | 0% | 0,000 | -0,081 (-3,39) | rechazada |
 | 49 | `engulfing_volume_candle_exits_btc` | 5m / 15m / 1h | 30 | 13.815 / 4.209 / 1.116 | -40,20% / -5,44% / -15,41% | -18,82% / -2,24% / -6,56% | <1 / ~0,7 / 0 bps | 3/30 / 14/30 / 9/30 | 0% / 92% / 1% | 0,000 | n/d | rechazada |
 | 50 | `volume_divergence_small_candle_btc` | 5m / 15m / 1h | 30 | 2.718 / 893 / 275 | +2,46% / -7,20% / -6,84% | +0,99% / -2,98% / -2,83% | ~1,2 / 0 / 0 bps | 16/30 / 7/30 / 9/30 | 98% / 13% / 13% | 0,000 | n/d | rechazada |
+| 51 | `eurusd_pivot_rejection_1h` | 1h | 30 | 188 | -0,59% | -0,24% | 0 bps | 11/30 | 31% | 0,122 | +0,039 (2,34) | rechazada |
+| 52 | `eurusd_london_fix_reversal_1h` | 1h | 30 | 222 | -1,34% | -0,55% | 0 bps | 8/30 | 2% | 0,000 | -0,000 (-0,02) | rechazada |
+| 53 | `eurusd_asia_williams_reversion_1h` | 1h | 30 | 136 | -0,16% | -0,06% | 0,24 bps (0,5x) | 13/30 | 67% | 0,016 | +0,037 (2,00) | rechazada |
+| 54 | `eurusd_kama_efficiency_trend_1h` | 1h | 30 | 621 | -1,24% | -0,50% | 0,03 bps (0,1x) | 10/30 | 35% | 0,001 | +0,020 (1,23) | rechazada |
+| 55 | `eurusd_vortex_trend_1h` | 1h | 30 | 210 | -0,42% | -0,17% | 0 bps | 10/30 | 38% | 0,004 | +0,051 (3,28) | rechazada |
+| 56 | `eurusd_ultimate_oscillator_reversal_1h` | 1h | 30 | 232 | -1,88% | -0,77% | 0 bps | 9/30 | 0% | 0,000 | -0,013 (-0,82) | rechazada |
+| 57 | `eurusd_gold_dollar_driver_1h` | 1h | 30 | 328 | -1,50% | -0,61% | 0 bps | 11/30 | 5% | 0,000 | +0,010 (0,67) | rechazada |
+| 58 | `eurusd_trix_momentum_1h` | 1h | 30 | 180 | -0,29% | -0,12% | 0,15 bps (0,3x) | 13/30 | 42% | 0,000 | +0,010 (0,63) | rechazada |
 
 - **TF** es la temporalidad de las barras. **Ventanas** son las ventanas de validación: en las estrategias 1 a 28 son de 30 días (4 son 120 días, 10 son 300 días y 30 son 900 días); en las estrategias 29 a 36 son 6 ventanas de 35 días = 210 días (2026-02-03 a 2026-08-31) sobre LINKUSDT.
 - **Neto** es el retorno neto de costos compuesto sobre todas las ventanas.
@@ -74,13 +82,14 @@ Los experimentos completos (reglas, features, tests, conclusiones y registro de 
 - Las estrategias 45 a 48 son la ronda de ETHUSDT perpetuo (Binance `aggTrades`, volumen real y lado agresor, guardado como velas de 1 minuto), en el workspace `C:\trading-lab` y con el mismo esquema que la ronda 4 de BTCUSDT: 30 ventanas de 30 días = 900 días (2024-05-09 a 2026-10-25), datos desde 2023-10-01, holdout [2026-10-26, 2026-12-11) sellado y nunca leído, comisión 0 y 1,0 bps de half spread, stop 2 ATR y objetivo 3 ATR, cuenta de 10.000 USD y contrato de Binance USD-M (lote mínimo y paso de 0,001). Presupuesto de 4 declarado antes de empezar. El DSR usa los backtests registrados sobre ETHUSDT en ese momento (45: 1; 46: 2; 47: 3; 48: 4): el motor cuenta por símbolo y no descuenta las 28 pruebas sobre BTCUSDT en los mismos 900 días, un activo muy correlacionado, por lo que esos DSR son optimistas (ver Anexo B5). La 45 y la 46 leen BTCUSDT solo como contexto (no se opera ni se simula). Neto de las primeras 20 ventanas y de las últimas 10: 45, +4,00% y +0,19%; 46, -7,33% y -1,78%; 47, +5,77% y +4,22%; 48, -8,39% y +0,77% (varias ventanas de la 48 sin operaciones).
 - La estrategia 49 es una regla propuesta por el usuario y probada como exploración en tres temporalidades; cada celda de su fila da los valores de 5m / 15m / 1h. Sus salidas son propias de cada operación (stop en la apertura de la vela envolvente y objetivo al doble de esa distancia, sin break-even ni salida por tiempo), por lo que no se corrió con `trading-engine backtest`, que solo simula salidas en ATR, sino con un script (`backtest_engulfing.py` en su carpeta) que reutiliza los datos, las 30 ventanas de BTCUSDT, los costos (comisión 0 y 1,0 bps de half spread), el tamaño de posición, el kill switch y el simulador del motor. Cuando una vela toca el stop y el objetivo, los trades guardados deciden cuál llegó primero. No quedó registrada en el `run_log` del motor; su DSR se calculó con los 28 backtests de BTCUSDT más ella (29 trials). No tiene IC porque no se corrió el diagnóstico de señal. **Aleatorio** compara con velas al azar operadas en la dirección de su color, con las mismas salidas.
 - La estrategia 50 también es una regla propuesta por el usuario y probada como exploración en 5m / 15m / 1h, con el mismo tipo de script (`backtest_volume_divergence.py` en su carpeta), los mismos datos, ventanas y costos, y la resolución por trades de las velas que tocan stop y objetivo. A diferencia de la 49, usa las salidas del perfil de riesgo vigente (stop 2 ATR, objetivo 4 ATR, break-even a 2 ATR). Su DSR suma a los 28 backtests de BTCUSDT las variantes previas corridas fuera del motor (32, 33 y 34 trials). **Aleatorio** compara con velas al azar operadas en contra de su color, con las mismas salidas.
+- Las estrategias 51 a 58 son la ronda EURUSDc del 2026-12-16 (OTC CFD, bróker Exness cuenta Cent; datos Dukascopy EURUSD de 1 minuto en velas de 1h; la 57 usa XAUUSDc solo como contexto cross-asset, nunca operado ni simulado). Tienen 30 ventanas de validación de 30 días = 900 días (2024-03-15 a 2026-08-31), datos desde 2022-09-01, etiqueta `fwd_ret_4h`, holdout [2026-09-01, 2026-12-15) sellado y nunca leído. Volumen: proxy de actividad/ticks (`volume_ticks`) autorizado por el usuario; costos maker 0,25 / taker 0,25 bps más 0,25 bps de half spread estimado por fill (0,5 bps por lado en órdenes de mercado, ~1,8x el spread vivo de 6 puntos leído en MT5), stop 2 ATR, objetivo 4 ATR, break-even a 2 ATR, cuenta 22.484,66 USC = 224,85 USD, contrato EURUSDc 1000 EUR/lote, lote mínimo 0,01, paso 0,01, máximo 200, swap_long -5,8 / swap_short 0,0 leídos de `symbol_info` de MT5 el 2026-12-16; swaps no modelados y excluidos. El DSR de las filas 51 a 58 usa los trials registrados en EURUSDc en ese momento (51: 1; 52: 2; 53: 3; 54: 4; 55: 5; 56: 6; 57: 7; 58: 8 backtests). Las ocho quedaron **rechazadas** (neto negativo con >=100 trades): 53, 54, 55 y 58 tuvieron bruto positivo pero menor que los costos, y 51, 52, 56 y 57 perdieron antes de costos. El primer run de diagnóstico de la 57 (`254c5aab5dba`) falló por NaN en las correlaciones y se corrigió con `fill_nan(None)` antes de correr su backtest; el run fallido queda en `run_log/`. Los parámetros se fijaron con conteos de frecuencia en pre-validación [2022-09-01, 2024-03-15) sin leer retornos.
 
 - En las estrategias 21 a 28 (ronda 4, estrategias nuevas sobre los 3 años completos) el neto de las primeras 20 ventanas y el de las últimas 10 son, respectivamente: 21, -1,17% y -3,57%; 22, +1,45% y +1,72%; 23, +7,78% y +2,00%; 24, +0,01% y -3,77%; 25, +3,79% y +2,81%; 26, -2,42% y -0,83%; 27, +6,19% y +0,28%; 28, +7,33% y -3,68%. Las 30 ventanas son las mismas que usaron las estrategias 17 a 20; las 10 últimas ya las habían visto las rondas 2 y 3.
 - En las estrategias 17 a 20 (re-test de ~3 años con las reglas de 14, 16, 10 y 11) el neto de las primeras 20 ventanas, que ninguna estrategia del workspace había visto, y el de las últimas 10 son, respectivamente: 17, -1,20% y +1,29%; 18, -13,07% y +1,90%; 19, +8,41% y +1,06%; 20, +11,93% y -0,22%.
 
 ## 2. Detalle de las estrategias
 
-Las estrategias 1 a 28 operan BTCUSDT perpetuo (Binance USD-M) y salen con stop de 2 ATR y objetivo de 3 ATR, más un tiempo máximo de permanencia propio de cada regla; las 29 a 36 operan LINKUSDT perpetuo (Binance USD-M) con stop de 2 ATR, objetivo de 4 ATR y break-even a 2 ATR que cubre costos; las 37 a 44 operan XAUUSDc OTC (Dukascopy 1m) con stop 2 ATR, objetivo 4 ATR, break-even 2 ATR, costos maker 0,5 / taker 0,5 bps + 0,5 bps half spread estimado y volumen proxy de ticks. El identificador `run` permite ubicar cada resultado en el registro del experimento.
+Las estrategias 1 a 28 operan BTCUSDT perpetuo (Binance USD-M) y salen con stop de 2 ATR y objetivo de 3 ATR, más un tiempo máximo de permanencia propio de cada regla; las 29 a 36 operan LINKUSDT perpetuo (Binance USD-M) con stop de 2 ATR, objetivo de 4 ATR y break-even a 2 ATR que cubre costos; las 37 a 44 operan XAUUSDc OTC (Dukascopy 1m) con stop 2 ATR, objetivo 4 ATR, break-even 2 ATR, costos maker 0,5 / taker 0,5 bps + 0,5 bps half spread estimado y volumen proxy de ticks; las 51 a 58 operan EURUSDc OTC (Dukascopy 1m) con stop 2 ATR, objetivo 4 ATR, break-even 2 ATR, costos maker 0,25 / taker 0,25 bps + 0,25 bps half spread estimado y volumen proxy de ticks (la 57 lee XAUUSDc solo como contexto). El identificador `run` permite ubicar cada resultado en el registro del experimento.
 
 ### 1. `trend_pullback_dry_volume_1h`
 
@@ -433,6 +442,62 @@ Las estrategias 1 a 28 operan BTCUSDT perpetuo (Binance USD-M) y salen con stop 
 - **Descripción:** Regla propuesta por el usuario: divergencia en volumen (esfuerzo sin resultado). Al cierre de una vela con cuerpo mayor que cero y de como mucho 0,25 ATR(14), y con volumen de al menos el doble del promedio de las 20 velas anteriores, se opera en contra de su color: venta tras una vela alcista, compra tras una bajista. Salidas del perfil: stop 2 ATR, objetivo 4 ATR y break-even cuando el precio avanza 2 ATR a favor; sin salida por tiempo, una posición a la vez.
 - **Run:** sin `run_log` del motor; script `backtest_volume_divergence.py` en la carpeta del experimento.
 
+### 51. `eurusd_pivot_rejection_1h`
+
+- **Activo:** EURUSDc (OTC CFD, Dukascopy 1m) — primera estrategia de la ronda EURUSDc del 2026-12-16
+- **Temporalidad:** 1h (largo/corto, sesión 07:00-17:00 UTC)
+- **Descripción:** Rechazo del pivote clásico del día hábil anterior (P, S1, R1): acercamiento de 6 barras de al menos 1,0 ATR hacia S1 (o R1), perforación y cierre de vuelta dentro de la banda en la mitad del rechazo con volumen de 1 barra >= su media de 24; estado largo/corto hasta el pivote central P o 6 barras operadas como máximo; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `9595964e1fb2`
+
+### 52. `eurusd_london_fix_reversal_1h`
+
+- **Activo:** EURUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 1h (largo/corto, decisión fija a las 15:00 UTC)
+- **Descripción:** Reversión tras el movimiento previo al fix de Londres: desplazamiento acumulado de 3 barras de al menos 1,2 ATR que sigue en la última hora y volumen 3/24 >= 1,2; se opera el lado contrario durante 3 barras operadas fijas; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `c8b5f62661a9`
+
+### 53. `eurusd_asia_williams_reversion_1h`
+
+- **Activo:** EURUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 1h (largo/corto, sesión asiática 00:00-07:00 UTC)
+- **Descripción:** Reversión en Asia con Williams %R(10) en extremo que gira (<= -80 y delta de 2 barras >= 5; espejo >= -20 y delta <= -5), con ATR(14) <= su media de 96 barras y volumen 3/24 <= 1,0; retención fija de 4 barras operadas; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `902bcf5cb9a1`
+
+### 54. `eurusd_kama_efficiency_trend_1h`
+
+- **Activo:** EURUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 1h con vista 4h cerrada (largo/corto, sesión 07:00-17:00 UTC)
+- **Descripción:** Tendencia con Kaufman Adaptive Moving Average(10): cierre sobre la KAMA, pendiente de 3 barras > 0, efficiency ratio >= 0,25, cierre 4h cerrado sobre su EMA(20) con pendiente de 4 barras > 0 y volumen 3/24 >= 1,0 enganchan el estado; sale al cruzar KAMA o al girar pendiente o tendencia 4h; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `d78dd0988968`
+
+### 55. `eurusd_vortex_trend_1h`
+
+- **Activo:** EURUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 1h con vista 4h cerrada (largo/corto, sesión 07:00-17:00 UTC)
+- **Descripción:** Cruce del Vortex Indicator(14): el spread VI+ - VI- cruza cero y se ensancha en 3 barras, con EMA(20) de 4h cerrada en el mismo sentido y pendiente de 4 barras positiva y volumen 3/24 >= 1,0; estado enganchado hasta cruce contrario o giro de la tendencia 4h; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `d2b826337f7c`
+
+### 56. `eurusd_ultimate_oscillator_reversal_1h`
+
+- **Activo:** EURUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 1h (largo/corto, sesión 07:00-17:00 UTC)
+- **Descripción:** Reversión por agotamiento del Ultimate Oscillator (7/14/28): UO de hace dos barras <= 35 y giro al alza >= 5 puntos (espejo >= 65 y caída >= 5) con volumen 3/24 >= 1,0; retención fija de 4 barras operadas; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `92282a293a2f`
+
+### 57. `eurusd_gold_dollar_driver_1h`
+
+- **Activo:** EURUSDc (OTC CFD, Dukascopy 1m) con XAUUSDc como contexto cross-asset (no operado)
+- **Temporalidad:** 1h (largo/corto, sesión 07:00-17:00 UTC)
+- **Descripción:** Continuación EURUSD tras un movimiento de oro de 4 barras >= 1,5 ATR (oro fuerte = dólar débil), con correlación de retornos EURUSD-oro de 120 barras >= 0,2, correlación de 24 barras >= la de 120 y volumen EURUSD 3/24 >= 0,8; retención fija de 4 barras no solapadas; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `a65155c5faeb`
+
+### 58. `eurusd_trix_momentum_1h`
+
+- **Activo:** EURUSDc (OTC CFD, Dukascopy 1m)
+- **Temporalidad:** 1h con vista 4h cerrada (largo/corto, sesión 07:00-17:00 UTC)
+- **Descripción:** Cruce de TRIX(15) sobre su línea de señal de 9 barras (espejo por debajo) con EMA(20) de 4h cerrada en el mismo sentido y pendiente de 4 barras favorable y volumen 3/24 >= 0,8; estado enganchado hasta cruce contrario o giro de la tendencia 4h; stop 2 ATR y objetivo 4 ATR.
+- **Run:** `0d3b44f0e3df`
+
 ## 3. Conclusiones
 
 ### 3.1 Veredicto
@@ -448,6 +513,8 @@ La ronda de ETHUSDT 2026-12-16 (estrategias 45 a 48, 4 estrategias, 900 días de
 La estrategia 49 (vela envolvente con volumen sobre BTCUSDT, propuesta por el usuario) queda **rechazada** en sus tres temporalidades: pierde -40,20% en 5m, -5,44% en 15m y -15,41% en 1h.
 
 La estrategia 50 (divergencia en volumen sobre BTCUSDT, propuesta por el usuario) queda **rechazada** en sus tres temporalidades. En 5m gana +2,46%, pero falla ventanas positivas (16/30), margen de costos (break-even ~1,2 bps, se exigen 2) y Deflated Sharpe. En 15m y 1h pierde -7,20% y -6,84%, ya antes de costos.
+
+La ronda EURUSDc 2026-12-16 (estrategias 51 a 58, 8 estrategias de 1h, 900 días de validación) tampoco añadió ninguna rentable ni ninguna con neto positivo: las ocho quedan **rechazadas** (las ocho superan 100 trades y pierden tras costos). La mejor en neto es la 53 (`eurusd_asia_williams_reversion_1h`, -0,16%, 13/30 ventanas positivas, break-even 0,24 bps = 0,49x) y la 58 (`eurusd_trix_momentum_1h`, -0,29%, 13/30, break-even 0,15 bps = 0,31x); ambas ganan en bruto (+0,32 y +0,24 USD) pero los costos se comen el margen. La 55 (`eurusd_vortex_trend_1h`) tiene el mejor IC del run (+0,051, t 3,28, p 0,001) con bruto casi nulo (+0,09 USD) y neto -0,42%; la 54 (`eurusd_kama_efficiency_trend_1h`) hizo 621 trades con bruto +0,24 USD y neto -1,24%; las 51, 52, 56 y 57 perdieron antes de costos (la 57 usa XAUUSDc como contexto).
 
 ### 3.2 Mejores estrategias encontradas
 
@@ -480,6 +547,8 @@ Otras estrategias con neto positivo, todas **rechazadas**:
 | 3 | `squeeze_breakout_volume_expansion_15m` | +0,42% | +1,28% | Break-even de 1,8x, menor que el 2x exigido, con solo 4 ventanas. |
 | 17 | `kalman_trend_initiation_volume_1h_3y` | +0,07% | +0,03% | Neto prácticamente nulo y supera al 48% de los sorteos. |
 
+La ronda EURUSDc 2026-12-16 (51 a 58) no añadió ninguna estrategia con neto positivo: las cuatro con bruto positivo (53, 54, 55 y 58) fueron **rechazadas** porque los costos las dejaron en neto negativo, y las otras cuatro (51, 52, 56 y 57) perdieron antes de costos.
+
 ### 3.3 Lectura de las mejores candidatas
 
 Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en el [Anexo B](#anexo-b-la-candidata-más-fuerte-marubozu_volume_continuation_1h_3y) y de la 23 y la 25 en el [Anexo B2](#anexo-b2-revisión-independiente-de-las-candidatas-23-y-25)):
@@ -503,6 +572,15 @@ Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en 
 - **Lo que la distingue.** Tiene el mayor margen de costos de todo el documento (break-even de 18,95 bps; gana unos 42 bps brutos por ida y vuelta, y con un half spread de 5 bps sigue en +7,77%). Es la primera cuya dirección queda confirmada por un control: los mismos disparos con la dirección invertida pierden -9,07%. Además supera al 98% de los sorteos de días al azar a la misma hora, así que no es un efecto de la hora del día. Ambas mitades de la muestra son positivas y ganan largos (+526 USD, 50 trades) y cortos (+466 USD, 61 trades).
 - **Lo que le falta.** 111 trades en 900 días (unos 3,7 por ventana), 18 de 30 ventanas positivas (justo el mínimo) y un t por operación de 1,7 a 2,0; 2024 perdió (-209 USD) y 2025 y 2026 ganaron. El Deflated Sharpe de 0,797 cuenta solo 3 trials sobre ETHUSDT. La idea se eligió después de 28 pruebas sobre BTCUSDT en los mismos días, y con ~31 trials la mejor estrategia de ruido alcanza un t y un Sharpe de este tamaño. El IC del ridge sobre todas las horas es nulo y no prueba la hipótesis condicional de las 14:00.
 - **Rentabilidad modesta.** +4,03% anual con posiciones pequeñas: el tope de concentración del 25% deja un riesgo efectivo de ~0,36% por operación.
+
+**Ronda EURUSDc (estrategias 51 a 58, 900 días, 1h).** Ninguna de las ocho es rentable ni siquiera queda con neto positivo; las ocho superan 100 trades y se rechazan por neto negativo. Las más cercanas en bruto:
+
+- **La 53 (Williams %R en Asia)** gana +0,32 USD bruto con 136 trades y hit rate 48,5%, pero el costo de ida y vuelta (0,68 USD) la deja en -0,16% neto (-0,06% anualizado). Break-even 0,24 bps por lado (0,49x el asumido de 0,5 bps); payoff 0,91; 13/30 ventanas positivas; percentil aleatorio 67%; DSR 0,016 con 3 trials. El IC del ridge es +0,037 (t 2,00, p 0,046).
+- **La 58 (cruce TRIX)** gana +0,24 USD bruto con 180 trades y hit rate 49,4%, pero el costo (0,88 USD) la deja en -0,29% neto (-0,12% anualizado). Break-even 0,15 bps (0,31x); payoff 0,93; 13/30 ventanas positivas; aleatorio 42%; DSR 0,000 con 8 trials. IC +0,010 (t 0,63).
+- **La 55 (Vortex 14 con EMA 4h)** tiene el mejor IC del run (+0,051, t 3,28, p 0,001) y 56% de períodos positivos, pero el cruce enganchado solo gana +0,09 USD bruto con 210 trades (hit 41,9%) y pierde 0,42% neto; break-even 0; 10/30 ventanas; aleatorio 38%; DSR 0,004.
+- **La 54 (KAMA con efficiency ratio)** es la que más operó (621 trades, hit 38,2%) con bruto +0,24 USD y neto -1,24% (costos 3,03 USD); break-even 0,03 bps (0,06x); 10/30 ventanas; aleatorio 35%; IC +0,020 (t 1,23).
+- **Las otras cuatro perdieron antes de costos:** 51 (rechazo de pivotes, -0,59%, 188 trades, IC +0,039 t 2,34), 52 (reversión del fix 15:00 UTC, -1,34%, 222 trades), 56 (Ultimate Oscillator, -1,88%, 232 trades) y 57 (conducción oro→dólar con XAUUSDc de contexto, -1,50%, 328 trades). La 51 es el caso más claro de IC positivo y significativo con bruto negativo (-0,38 USD).
+- **Costos y muestra:** el costo asumido de 0,5 bps por lado (~1,8x el spread vivo de 6 puntos=0,56 bps leído en MT5) es razonable y aun así mata los brutos pequeños de las reglas 1h: el break-even de las únicas con margen (53 y 58) es 0,15-0,24 bps, lejísimos del 2x exigido. El tope de concentración del 25% sobre 224,85 USD y el lote mínimo de 0,01 (1000 EUR/lote) hicieron que ninguna señal se omitiera por lote mínimo; el riesgo efectivo por operación quedó por debajo del 1% nominal. El holdout sellado [2026-09-01, 2026-12-15) no se leyó.
 
 ### 3.4 Hallazgos transversales
 
@@ -532,6 +610,13 @@ Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en 
 22. **Una regla de velas con stop en la propia vela depende de la escala.** En la 49, con el stop en la apertura de la envolvente, el stop mediano fue de 11 bps en 5m, 24 bps en 15m y 47 bps en 1h. En 5m los costos son 9 veces el bruto. En 15m aparece una ventaja bruta de +10,9% que un spread de 1 bps borra. En 1h el bruto cambia de signo (-10,9%) y la regla queda peor que el 99% de las velas al azar. Que el signo se invierta entre temporalidades vecinas es lo que se espera del ruido.
 23. **La divergencia en volumen repite el patrón de la envolvente.** En la 50, operar en contra de una vela pequeña con mucho volumen da una ventaja bruta en 5m (+15,7% sin costos, supera al 98% de los sorteos y operar a favor de la vela pierde -18,7%), pero la ventaja desaparece en 15m y 1h (supera solo al 13%). Una ventaja que existe solo en la temporalidad más corta, donde el costo pesa más, y se pierde al ampliar la escala no es operable. Con 5 variantes de reglas de velas sobre los mismos 900 días de BTC, la de 5m está dentro de lo que el azar produce.
 
+24. **En EURUSDc 1h ninguna de las ocho quedó rentable ni con neto positivo:** las ocho superan 100 trades y pierden tras costos (entre -0,16% y -1,88%). La mejor en neto es la 53 (Williams %R asiático, -0,16%) y la única con break-even apreciable es también la 53 (0,24 bps, 0,49x); el resto tiene break-even 0 o 0,03-0,15 bps, lejos del 2x.
+25. **El bruto positivo existió en cuatro, pero los costos lo consumieron:** 53 (+0,32 USD bruto, 0,68 USD de costos), 58 (+0,24 USD, 0,88), 54 (+0,24 USD, 3,03) y 55 (+0,09 USD, 1,03). Con 0,5 bps por lado en EURUSD 1h el margen de una regla discrecional es demasiado fino: las dos únicas con margen tienen payoff <1 (0,91 y 0,93) y ~43% de ventanas positivas.
+26. **El IC del modelo no certificó la estrategia en EURUSDc:** la 55 tuvo IC +0,051 (t 3,28, p 0,001) y bruto +0,09 USD con neto -0,42%; la 51 IC +0,039 (t 2,34) y bruto -0,38 USD; la 53 IC +0,037 (t 2,00) con neto -0,16%. En cambio la 52 (IC 0,000) y la 56 (IC -0,013) perdieron antes de costos. El ridge en todos los casos fue solo diagnóstico.
+27. **Reversión de sesión y tendencia se repartieron el fracaso en EURUSD:** las reversiones (53 Asia, 52 fix, 56 UO, 51 pivotes) dieron un bruto positivo pequeño (53: +0,32 USD, break-even 0,24 bps, 0,5x) y tres pérdidas brutas; las tendencias con filtro 4h (54 KAMA, 55 Vortex, 58 TRIX) dieron brutos de +0,24, +0,09 y +0,24 USD con 180-621 trades y payoff 0,93-1,41, todos por debajo de costos. Ninguna superó el 67% del control aleatorio (se exige 95%).
+28. **El activo de referencia no añadió edge en EURUSD 1h:** la 57 (oro→dólar con correlación 120/24 y desplazamiento de 4 barras) perdió -1,78 USD antes de costos con 328 trades; junto con la 41 (EURUSD como contexto del oro) el cross-asset no rindió en esta muestra. Su primer run de diagnóstico falló por NaN en las correlaciones (corregido con `fill_nan(None)` antes del backtest; queda registrado).
+29. **La selección de la ronda EURUSDc fue por frecuencia pre-validación:** umbrales y ventanas se fijaron contando disparos en [2022-09-01, 2024-03-15) sin leer retornos; aun así la búsqueda real incluye los runs de ridge y los conteos, y el DSR del motor solo cuenta los 8 backtests de EURUSDc (1 a 8). Ningún veredicto cambia a rentable.
+
 
 ## Anexo A. Cómo se evaluó
 
@@ -552,6 +637,7 @@ Ninguna de las tres inconclusas demuestra un edge operable (detalle de la 20 en 
 | Ronda 5 (8 estrategias nuevas, 4h + vista 1d, LINKUSDT) | 6 ventanas de 35 días (210 días, 2026-02-03 a 2026-08-31), datos desde 2025-10-01; 1d cerrado con `mtf.on_closed` (y 1d en formación solo en la 31); costos maker 2 / taker 5 bps + 1,0 bps half spread estimado; perfil con stop 2 ATR, objetivo 4 ATR y break-even a 2 ATR; holdout [2026-09-01, 2026-12-13) sellado y nunca leído |
 | Ronda 6 (8 estrategias nuevas, oro XAUUSDc) | 4h (7 reglas) y 1h (38) sobre XAUUSDc OTC CFD (Dukascopy XAUUSD 1m, proxy de volumen `volume_ticks` autorizado); 30 ventanas de 30D = 900 días (2024-03-15 a 2026-08-31), datos desde 2022-09-01, holdout [2026-09-01, 2026-12-15) sellado y nunca leído; cuenta 22.484,66 USC = 224,85 USD, contrato 1,0 oz/lote, lote mínimo 0,01; costos maker 0,5 / taker 0,5 bps + 0,5 bps half spread estimado por fill; stop 2 ATR, objetivo 4 ATR, break-even 2 ATR; swaps no modelados y excluidos; EURUSDc (1461 días validados, 2022-09-01 a 2026-08-31) solo como contexto en la 41; 43 y 44 preseleccionadas en entrenamiento [2020-01-01, 2024-03-15) sin leer validación (búsqueda extra no contada en el DSR) |
 | Ronda 7 (4 estrategias nuevas, ETHUSDT, 1h) | ETHUSDT perpetuo, Binance `aggTrades` (volumen real y lado agresor) guardado como velas de 1 minuto (1167 días, 2023-10-01 a 2026-12-10); mismas 30 ventanas de 30 días que la ronda 4 (2024-05-09 a 2026-10-25), holdout [2026-10-26, 2026-12-11) sellado y nunca leído; mismos costos, cuenta y salidas que las rondas 1 a 4; contrato de Binance USD-M (lote mínimo y paso de 0,001, máximo 2.000); BTCUSDT solo como contexto en la 45 y la 46; vista diaria con `mtf.forming_bars` (47) y `mtf.on_closed` (47 y 48); presupuesto de 4 declarado antes de empezar |
+| Ronda 8 (8 estrategias nuevas, EURUSDc 1h) | 1h largo/corto sobre EURUSDc OTC CFD (Dukascopy EURUSD 1m, proxy `volume_ticks` autorizado por el usuario el 2026-12-16); 30 ventanas de 30D = 900 días (2024-03-15 a 2026-08-31), datos desde 2022-09-01, holdout [2026-09-01, 2026-12-15) sellado y nunca leído; etiqueta `fwd_ret_4h`; cuenta 22.484,66 USC = 224,85 USD, contrato EURUSDc 1000 EUR/lote, lote mínimo 0,01, paso 0,01, máximo 200 (leído de MT5 Exness `symbol_info` el 2026-12-16; swap_long -5,8 / swap_short 0,0 no modelados); costos maker 0,25 / taker 0,25 bps + 0,25 bps half spread estimado por fill (0,5 bps por lado, ~1,8x el spread vivo de 6 puntos); stop 2 ATR, objetivo 4 ATR, break-even 2 ATR; la 57 usa XAUUSDc como contexto (no operado ni simulado) y su primer run de diagnóstico falló por NaN en las correlaciones (corregido antes del backtest) |
 
 **Criterios de rentabilidad** (valores por defecto del plugin, fijados antes de correr y sin cambios): retorno neto positivo; al menos 100 trades; al menos 60% de las ventanas positivas; break-even de costos de al menos 2x el supuesto; Deflated Sharpe de al menos 0,95 con los trials acumulados; drawdown bajo el primer nivel de la escalera de riesgo; y superar al 95% de los sorteos de la misma señal con timing aleatorio y las mismas salidas.
 
@@ -635,6 +721,10 @@ Estado: **inconclusa**. La revisaron un agente de sesgos y otro de interpretaci�
 - La cuenta simulada (22.484,66 USC = 224,85 USD) con contrato de 1,0 oz y lote mínimo 0,01 hace que el tope de concentración del 25% y el redondeo por lote dominen el tamaño: varias estrategias omitieron señales por lote mínimo (17 en la 43) y el riesgo efectivo por operación es menor que el 1% nominal.
 - La selección de las estrategias 43 y 44 se hizo con simulaciones en el período pre-validación [2020-01-01, 2024-03-15) (dos tramos) antes de correr la validación; esa búsqueda no está contada en el DSR del motor y hace que sus DSR sean optimistas. El DSR del motor mezcla Sharpe nativos por barra de cadencias distintas (1h en la 38 y 4h en el resto).
 - La ronda de ETHUSDT 45 a 48 usa las mismas 900 días de validación que las estrategias 17 a 28 sobre BTCUSDT, un activo con correlación horaria cercana a 0,8. El motor cuenta los trials por símbolo, así que sus DSR no descuentan esa búsqueda previa. Comisión cero y 1,0 bps de half spread son supuestos; el funding no se modela.
+- La ronda EURUSDc 51 a 58 usa un solo activo (EURUSDc OTC CFD), un solo período de validación de 900 días (2024-03-15 a 2026-08-31), datos de un solo proveedor (Dukascopy EURUSD 1m) en velas de 1h y la cuenta de 22.484,66 USC = 224,85 USD.
+- El volumen de EURUSDc es un proxy de actividad/ticks (`volume_ticks`) autorizado, no volumen real negociado; puede distorsionar las features de volumen (y la ATR de XAUUSDc en la 57 se calcula sobre barras de oro operadas con el mismo proxy). Los swaps diarios no se modelan y quedan excluidos; el spread es un half spread estimado de 0,25 bps + 0,25 bps de fees por lado (0,5 bps por lado en órdenes de mercado).
+- La cuenta de 224,85 USD con contrato de 1000 EUR/lote y lote mínimo 0,01, junto con el tope de concentración del 25%, hace que el tamaño lo fije el tope (unas 0,05 lots, ~56 USD de notional) y que el riesgo efectivo por operación sea menor que el 1% nominal; no hubo señales omitidas por lote mínimo en las ocho estrategias.
+- En la ronda EURUSDc los umbrales se fijaron con conteos de frecuencia en pre-validación [2022-09-01, 2024-03-15) sin leer retornos; los runs de ridge y los conteos no están contados en el DSR. La 57 tuvo un run de modelo fallido por NaN (corregido con `fill_nan(None)` antes del backtest; queda en `run_log/`). El holdout [2026-09-01, 2026-12-15) no se leyó.
 
 
 ## Anexo D. Pendientes
@@ -649,3 +739,4 @@ Estado: **inconclusa**. La revisaron un agente de sesgos y otro de interpretaci�
 - Para la ronda de oro: medir el spread real de XAUUSDc en MT5/Exness y repetir el barrido de costos; modelar swaps; repetir con volumen real (futuros COMEX u otro proveedor) si el usuario lo consigue; probar la 44 y la 40 congeladas en meses nuevos o en el holdout [2026-09-01, 2026-12-15) solo si el usuario lo pide con el pipeline congelado; revisar si el DSR del motor debe estandarizar los Sharpe nativos por cadencia; documentar y contar en un registro las búsquedas de entrenamiento.
 
 - Para la ronda de ETHUSDT: la 47 congelada sobre BTCUSDT en los mismos días o sobre meses nuevos de ETHUSDT, con el número de trials declarado antes; su IC restringido a las filas de las 14:00 UTC; un barrido de costos que cobre también las salidas por objetivo y el funding de las liquidaciones de 16:00 y 00:00 UTC. ETHUSDT ya está descargado (1167 días) y sirve para re-testear congeladas las 20, 23 y 25 de BTC.
+- Para la ronda EURUSDc: medir el spread real de EURUSDc en MT5/Exness y repetir el barrido de costos; modelar swaps; repetir con volumen real si aparece una fuente accesible; probar en una nueva versión pre-registrada si las reglas con bruto positivo (53, 58) sobreviven con costos menores o con filtros más selectivos, sin reutilizar estas ventanas para elegir umbrales; probar congeladas en meses nuevos o en el holdout [2026-09-01, 2026-12-15) solo si el usuario lo pide con el pipeline congelado; revisar si TRIX, KAMA y Vortex necesitan más de 8 intentos o si el 1h en EURUSD no tiene ventaja después de costos.
