@@ -36,7 +36,6 @@ Los experimentos completos (reglas, features, tests, conclusiones y registro de 
 | 26 | `round_number_fresh_break_1h` | 1h | 30 | 292 | -3,23% | -1,32% | 0 bps | 14/30 | 30% | 0,000 | +0,087 (4,38) | rechazada |
 | 27 | `kalman_gap_calm_reversion_1h` | 1h | 30 | 128 | +6,48% | +2,58% | 10,86 bps | 15/30 | 92% | 0,000 | +0,060 (3,08) | rechazada |
 | 28 | `hmm_stress_onset_continuation_1h` | 1h | 30 | 226 | +3,38% | +1,36% | 4,30 bps | 18/30 | 94% | 0,000 | +0,049 (3,46) | rechazada |
-
 | 29 | `adx_daily_trend_continuation_4h` | 4h | 6 | 68 | -6,53% | -11,07% | 0 bps | 1/6 | 11% | 0,000 | +0,055 (1,36) | inconclusa |
 | 30 | `aroon_daily_trend_onset_4h` | 4h | 6 | 115 | -4,39% | -7,51% | 0 bps | 3/6 | 20% | 0,000 | +0,159 (2,82) | rechazada |
 | 31 | `obv_range_accumulation_4h` | 4h | 6 | 98 | -1,69% | -2,92% | 1,83 bps | 2/6 | 36% | 0,001 | +0,079 (1,26) | inconclusa |
