@@ -1,4 +1,4 @@
-# trading — plugin de investigación cuantitativa
+# trading — framework de investigación cuantitativa
 
 Un laboratorio de investigación multimercado para **Claude Code y OpenCode**, construido sobre el flujo de trabajo de *Machine Learning for Trading* (Stefan Jansen, 3.ª edición). Sirve para diseñar, validar y registrar investigación sobre datos históricos. **Solo investigación y simulación**: no envía órdenes a ningún exchange ni broker.
 
@@ -7,11 +7,11 @@ Un laboratorio de investigación multimercado para **Claude Code y OpenCode**, c
 1. [Principios](#principios)
 2. [Estado](#estado)
 3. [Dos arneses, un contenido](#dos-arneses-un-contenido)
-4. [Cómo usar el plugin](#cómo-usar-el-plugin)
+4. [Cómo usar el framework](#cómo-usar-el-framework)
 5. [Referencia de comandos](#referencia-de-comandos)
 6. [Skills y agentes](#skills-y-agentes)
 7. [Cuando no existe volumen real](#cuando-no-existe-volumen-real)
-8. [Estructura del plugin](#estructura-del-plugin)
+8. [Estructura del framework](#estructura-del-framework)
 9. [Workspace](#workspace-un-repositorio-aparte-tuyo)
 10. [Experimentos](#experimentos)
 11. [Instalación manual](#instalación-manual)
@@ -58,7 +58,7 @@ Un laboratorio de investigación multimercado para **Claude Code y OpenCode**, c
 
 ## Dos arneses, un contenido
 
-El plugin es el mismo para los dos arneses: mismos skills, mismos agentes, mismos comandos, mismas reglas. Lo único que cambia es cómo cada uno descubre esos archivos.
+El framework es el mismo para los dos arneses: mismos skills, mismos agentes, mismos comandos, mismas reglas. Lo único que cambia es cómo cada uno descubre esos archivos.
 
 La fuente única es `content/`:
 
@@ -78,7 +78,7 @@ content/
 | Agentes | `agents/<nombre>.md` | `.opencode/agents/<nombre>.md` |
 | Comandos | `commands/<nombre>.md` (`/trading:<nombre>`) | `.opencode/commands/trading/<nombre>.md` (`/trading/<nombre>`) |
 | Instrucciones del workspace | `templates/workspace/CLAUDE.md` | `templates/workspace/AGENTS.md` |
-| Bloqueo de órdenes | `hooks/` + `.claude-plugin/plugin.json` | `.opencode/plugins/trading/` |
+| Bloqueo de órdenes | `hooks/` + `.claude-framework/framework.json` | `.opencode/frameworks/trading/` |
 
 **Nunca edites los archivos generados**: se sobrescriben. Edita `content/` y renderiza:
 
@@ -87,34 +87,34 @@ python scripts/render.py           # escribe los dos layouts
 python scripts/render.py --check   # falla si alguno no coincide con content/
 ```
 
-El template usa variables y bloques por arnés, así que la diferencia entre ambos queda explícita en el propio texto: `{{plugin_root}}`, `{{command_prefix}}`, y bloques `{{#claude}}` / `{{#opencode}}` para lo que solo aplica a uno (por ejemplo, `allowed-tools` de Claude o los `permissions` de OpenCode). El resto del contenido es literalmente el mismo archivo.
+El template usa variables y bloques por arnés, así que la diferencia entre ambos queda explícita en el propio texto: `{{framework_root}}`, `{{command_prefix}}`, y bloques `{{#claude}}` / `{{#opencode}}` para lo que solo aplica a uno (por ejemplo, `allowed-tools` de Claude o los `permissions` de OpenCode). El resto del contenido es literalmente el mismo archivo.
 
-## Cómo usar el plugin
+## Cómo usar el framework
 
 Los comandos se invocan como `/trading:<nombre>` en Claude Code y `/trading/<nombre>` en OpenCode. Cada comando también tiene su equivalente en la CLI `trading-engine`, que es idéntica en ambos arneses. El flujo completo, de cero a una corrida de investigación, es este:
 
-### 1. Instalar el plugin y preparar el entorno
+### 1. Instalar el framework y preparar el entorno
 
-**OpenCode.** Los comandos, los agentes, los skills y el plugin viven en `.opencode/` de este repositorio, así que ya funcionan al abrir OpenCode aquí. Para tenerlos en **cualquier** workspace, instálalos en la configuración global:
+**OpenCode.** Los comandos, los agentes, los skills y el framework viven en `.opencode/` de este repositorio, así que ya funcionan al abrir OpenCode aquí. Para tenerlos en **cualquier** workspace, instálalos en la configuración global:
 
 ```powershell
 ./scripts/install.ps1          # Windows -> $HOME\.config\opencode
 ./scripts/install.sh           # macOS/Linux -> ${XDG_CONFIG_HOME:-$HOME/.config}/opencode
 ```
 
-Los scripts copian comandos, agentes, skills y el plugin, y escriben la ruta del repositorio en `plugins/trading/root.txt` para que el plugin encuentre `bin/`, `engine/` y `templates/` desde fuera. Vuelve a ejecutarlos cuando cambies algo del plugin.
+Los scripts copian comandos, agentes, skills y el framework, y escriben la ruta del repositorio en `frameworks/trading/root.txt` para que el framework encuentre `bin/`, `engine/` y `templates/` desde fuera. Vuelve a ejecutarlos cuando cambies algo del framework.
 
-**Claude Code.** Carga el repositorio como plugin, desde el marketplace o directamente:
+**Claude Code.** Carga el repositorio como framework, desde el marketplace o directamente:
 
 ```bash
-claude --plugin-dir /ruta/a/trading-research-framework
+claude --framework-dir /ruta/a/trading-research-framework
 ```
 
 En ambos casos, ejecuta después `/trading:<setup>` (Claude Code) o `/trading/setup` (OpenCode). Comprueba si el motor responde y, si no, crea un entorno virtual en `engine/.venv` con las versiones fijadas de `requirements.txt` (necesita Python 3.12 o superior). Luego verifica que `trading-engine sources` lista las fuentes sin errores y ofrece sincronizar el código de referencia del libro. Si prefieres hacerlo a mano, ver [Instalación manual](#instalación-manual).
 
 ### 2. Crear el workspace
 
-Los datos y los experimentos no viven en el plugin. Crea un repositorio aparte (fuera de OneDrive, Dropbox o iCloud) y apunta `TRADING_LAB_HOME` hacia él:
+Los datos y los experimentos no viven en el framework. Crea un repositorio aparte (fuera de OneDrive, Dropbox o iCloud) y apunta `TRADING_LAB_HOME` hacia él:
 
 ```bash
 mkdir trading-lab && cd trading-lab
@@ -128,7 +128,7 @@ Si no defines `TRADING_LAB_HOME`, el workspace es el directorio actual. Abre el 
 
 ### 3. Revisar tu perfil de riesgo
 
-`/trading:<risk-profile>` / `/trading/risk-profile` muestra y valida `risk_profile.yaml`. Mientras falten datos del broker (apalancamiento, margin call, stop-out, símbolos de la cuenta), `check-risk` avisa. El agente te pregunta cómo quieres completarlos: la especificación de contratos de tu plataforma o broker, valores que tú indiques, o supuestos que declares de forma explícita. El plugin no depende de ninguna plataforma en particular. Nunca se completan de memoria, y todo resultado que dependa de supuestos lo indica.
+`/trading:<risk-profile>` / `/trading/risk-profile` muestra y valida `risk_profile.yaml`. Mientras falten datos del broker (apalancamiento, margin call, stop-out, símbolos de la cuenta), `check-risk` avisa. El agente te pregunta cómo quieres completarlos: la especificación de contratos de tu plataforma o broker, valores que tú indiques, o supuestos que declares de forma explícita. El framework no depende de ninguna plataforma en particular. Nunca se completan de memoria, y todo resultado que dependa de supuestos lo indica.
 
 ### 4. Ver qué hay disponible
 
@@ -145,7 +145,7 @@ Una fuente o un mercado `not_implemented` se niega a correr. En la columna `volu
 trading-engine markets    # confirma que el mercado está implementado
 ```
 
-El alta se hace con el comando del arnés, `add-asset <SYMBOL> <market_id> <source_id>`, o editando el `catalog/assets.yaml` del workspace. Registra el activo en el catálogo **del workspace** (el plugin no trae ninguno). Declara en `streams` solo lo que la fuente entrega; por ejemplo, nunca `quotes` si la fuente tiene `quotes: false`.
+El alta se hace con el comando del arnés, `add-asset <SYMBOL> <market_id> <source_id>`, o editando el `catalog/assets.yaml` del workspace. Registra el activo en el catálogo **del workspace** (el framework no trae ninguno). Declara en `streams` solo lo que la fuente entrega; por ejemplo, nunca `quotes` si la fuente tiene `quotes: false`.
 
 ### 6. Descargar y validar datos
 
@@ -232,7 +232,7 @@ Todas las estrategias se simulan con el mismo arnés del motor (`trading-engine 
 
 ### Atajos útiles
 
-- El comando `ml4t <problema>` busca en el código del libro la implementación de referencia y propone una solución adaptada al plugin.
+- El comando `ml4t <problema>` busca en el código del libro la implementación de referencia y propone una solución adaptada al framework.
 - Cambiar un parámetro (umbral, top-k, lookback, nivel de costos) mantiene `setup_version`. Cambiar una mecánica (universo, cadencia, retraso de ejecución, estado de posiciones, lógica de entrada, nuevo componente de costos, nueva regla de stop) sube la versión y exige una línea base nueva. Registra cada cambio en el log de decisiones de `research.md`.
 
 ## Referencia de comandos
@@ -303,11 +303,11 @@ Qué cambia en los datos:
 - En un CSV propio con `volume_unit: ticks`, la columna `size` es opcional y vale 1 por fila.
 - Todo resultado que dependa de ticks debe decirlo explícitamente. Cuando haya una fuente con volumen real, reemplázala y repite el experimento.
 
-## Estructura del plugin
+## Estructura del framework
 
 ```
 trading-research-framework/
-├── AGENTS.md                    instrucciones para trabajar en el plugin (OpenCode)
+├── AGENTS.md                    instrucciones para trabajar en el framework (OpenCode)
 ├── CLAUDE.md                    apunta a AGENTS.md (Claude Code)
 ├── content/                     fuente única de skills, agentes, comandos e instrucciones del workspace
 │   ├── skills/<id>/...          se renderiza a skills/ y .opencode/skills/
@@ -317,12 +317,12 @@ trading-research-framework/
 ├── scripts/render.py            genera los dos layouts desde content/ (--check detecta diferencias)
 ├── scripts/install.ps1|.sh      copia el layout de OpenCode a la configuración global
 ├── skills/, agents/, commands/  generados: layout de Claude Code
-├── .opencode/                   generado + plugin de OpenCode
+├── .opencode/                   generado + framework de OpenCode
 │   ├── commands/trading/        un archivo por comando (/trading/<nombre>)
 │   ├── agents/                  results-analyst, bias-reviewer, ml4t-code-scout
 │   ├── skills/                  conocimiento que OpenCode carga bajo demanda
-│   └── plugins/trading/         PATH con bin/, TRADING_PLUGIN_ROOT y bloqueo de endpoints de órdenes
-├── .claude-plugin/plugin.json   manifiesto del plugin de Claude Code
+│   └── frameworks/trading/         PATH con bin/, TRADING_framework_ROOT y bloqueo de endpoints de órdenes
+├── .claude-framework/framework.json   manifiesto del framework de Claude Code
 ├── hooks/                       bloqueo de endpoints de órdenes en Claude Code
 ├── bin/trading-engine           lanzador del motor (cada arnés pone bin/ en el PATH)
 ├── bin/ml4t-ref                 copia local del código del libro (sync, status, path, url)
@@ -343,14 +343,14 @@ trading-research-framework/
 
 ## Workspace (un repositorio aparte, tuyo)
 
-Los datos y los experimentos no viven en el plugin. Crea un repositorio de workspace:
+Los datos y los experimentos no viven en el framework. Crea un repositorio de workspace:
 
 ```
 trading-lab/
 ├── AGENTS.md                    copia de templates/workspace/AGENTS.md (OpenCode)
 ├── CLAUDE.md                    copia de templates/workspace/CLAUDE.md (Claude Code)
 ├── risk_profile.yaml            tus reglas de riesgo personales (copia de templates/workspace/risk_profile.yaml)
-├── catalog/*.yaml               opcional: agrega o sobrescribe entradas del plugin por id
+├── catalog/*.yaml               opcional: agrega o sobrescribe entradas del framework por id
 ├── data/
 │   ├── raw/{fuente}/{símbolo}/{stream}/...            descargas y grabaciones originales
 │   ├── raw/binance_um_futures/recorder_events.jsonl   conexiones/desconexiones del grabador
@@ -370,7 +370,7 @@ Define `TRADING_LAB_HOME` con la ruta de ese repositorio. Si no, el workspace es
 
 Mantén el workspace **fuera de OneDrive, Dropbox o iCloud**: los datos ocupan gigabytes y el grabador escribe sin parar, lo que satura la sincronización y puede bloquear archivos.
 
-Cada archivo de catálogo del workspace (`sources`, `markets`, `assets`, `timeframes`, `strategy_map`) se combina con el del plugin por id: lo que declares agrega o sobrescribe entradas sin quitar el resto.
+Cada archivo de catálogo del workspace (`sources`, `markets`, `assets`, `timeframes`, `strategy_map`) se combina con el del framework por id: lo que declares agrega o sobrescribe entradas sin quitar el resto.
 
 ## Experimentos
 
@@ -409,9 +409,9 @@ trading-research-framework/bin/trading-engine check-data <SYMBOL>
 trading-research-framework/bin/trading-engine record --symbols <símbolo>,<símbolo>
 ```
 
-En Windows los lanzadores son scripts bash: `bin\trading-engine.cmd` y `bin\ml4t-ref.cmd` los ejecutan con Git Bash, que es el único requisito extra. Dentro de un arnés con el plugin cargado, `bin/` queda en el PATH de cada comando de shell, así que basta con `trading-engine` y `ml4t-ref`; `trading-engine root` imprime la carpeta del plugin.
+En Windows los lanzadores son scripts bash: `bin\trading-engine.cmd` y `bin\ml4t-ref.cmd` los ejecutan con Git Bash, que es el único requisito extra. Dentro de un arnés con el framework cargado, `bin/` queda en el PATH de cada comando de shell, así que basta con `trading-engine` y `ml4t-ref`; `trading-engine root` imprime la carpeta del framework.
 
-Para OpenCode, usa `scripts/install.ps1` o `scripts/install.sh` (ver [Cómo usar el plugin](#1-instalar-el-plugin-y-preparar-el-entorno)). Para Claude Code, carga el repositorio con `--plugin-dir` o desde un marketplace.
+Para OpenCode, usa `scripts/install.ps1` o `scripts/install.sh` (ver [Cómo usar el framework](#1-instalar-el-framework-y-preparar-el-entorno)). Para Claude Code, carga el repositorio con `--framework-dir` o desde un marketplace.
 
 ## Gestión de riesgo personal
 
@@ -432,7 +432,7 @@ El skill `quantitative-trading` resume el libro. Antes de proponer una solución
 
 - `ml4t-ref sync [ref]` mantiene una copia local de solo lectura (clon parcial: el `.py` de cada notebook, los README y las configuraciones; ~40 MB). La ruta por defecto es `~/.cache/ml4t/machine-learning-for-trading`, configurable con `ML4T_REPO_DIR`. `ref` fija un commit cuando necesitas reproducibilidad.
 - El agente `ml4t-code-scout` busca en esa copia y devuelve archivos, líneas, dependencias y permalinks.
-- El comando `ml4t <problema>` lo encadena todo: encuentra el código y propone la solución adaptada al plugin.
+- El comando `ml4t <problema>` lo encadena todo: encuentra el código y propone la solución adaptada al framework.
 - La regla vive en la plantilla del workspace (`content/workspace/instructions.md`, renderizada a `templates/workspace/CLAUDE.md` y `AGENTS.md`), así que siempre aplica en el workspace, no solo cuando se activa el skill.
 
 ## Pruebas
@@ -449,7 +449,7 @@ Lee `content/skills/add-source` y `content/skills/market-profiles` (o los skills
 
 ## Límites conocidos
 
-- El bloqueo de endpoints de órdenes existe en los dos arneses (`hooks/` en Claude Code, `.opencode/plugins/trading/` en OpenCode) y es una protección contra accidentes, no una barrera de seguridad: cualquiera con acceso al shell puede esquivarlo. La protección real es no tener credenciales de trading en el entorno.
+- El bloqueo de endpoints de órdenes existe en los dos arneses (`hooks/` en Claude Code, `.opencode/frameworks/trading/` en OpenCode) y es una protección contra accidentes, no una barrera de seguridad: cualquiera con acceso al shell puede esquivarlo. La protección real es no tener credenciales de trading en el entorno.
 - `bars_per_year` y las duraciones del walk-forward asumen un calendario 24/7. Los mercados con sesiones necesitan calendarios de trading.
 - Con solo trades (sin quotes) el spread no es observable. Los resultados con esa aproximación deben indicarlo.
 - El funding de los perpetuos no está modelado: `check-experiment` lo advierte, y los resultados deben decir que lo excluyen.
