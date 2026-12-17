@@ -1,0 +1,6 @@
+label: fwd_ret_1h
+
+models:
+  linear:
+    baseline:
+      estimator: ridge

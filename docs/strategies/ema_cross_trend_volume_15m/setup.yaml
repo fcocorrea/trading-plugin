@@ -1,0 +1,82 @@
+strategy_id: ema_cross_trend_volume_15m
+setup_version: v1
+
+strategy_map:
+  family: price_based
+  edge_source: flow_predictability
+  pnl_decomposition: [price_pnl, fees, slippage, swaps]
+  failure_modes:
+    - moving-average crosses lag; in a choppy session the cross comes at the end of the move and reverses (whipsaw)
+    - the swing low of the last five bars sits close to the entry, so noise reaches the stop
+    - the three-session trend filter flips late at regime changes
+
+universe:
+  symbols: [USTECc]
+  market: otc_cfd
+  requires: [volume_ticks]
+  eligibility_rule: a US cash session day (weekday, not an NYSE holiday, not an NYSE early close), known from the calendar in advance; the moving averages run on the cash bars of regular sessions
+
+decision:
+  cadence: 15m
+  bar_type: time
+  snapshot: bar_close
+  execution_delay: next_bar_open
+
+mapping:
+  position_state_space: long_short
+  entry_logic: threshold
+  sizing: fixed_fractional
+
+constraints: {}
+
+costs:
+  fee_maker_bps: 0
+  fee_taker_bps: 0
+  slippage_model: estimated_half_spread
+  slippage_bps: 0.5
+  sensitivity_bps: [0, 0.25, 0.5, 1, 2, 5, 10, 20]
+  funding_modeled: false
+
+labels:
+  - name: fwd_ret_1h
+    horizon: 1h
+    target: return
+    primary: true
+
+features:
+  families:
+    - name: ema_spread
+      role: signal
+      hypothesis: The spread between the 9-bar and 21-bar EMAs of the cash closes in ATR, and its change over the last bar, measure short-term momentum; a sign change is the crossover.
+      inputs: close (15m cash bars)
+      lookback: 21
+      lag: 0
+      failure_mode: Crosses lag the turn and whipsaw in ranges.
+    - name: trend_slope
+      role: state
+      hypothesis: The change of the 80-bar EMA (about three sessions) over the last hour in ATR is the macro trend the cross must agree with.
+      inputs: close (15m cash bars)
+      lookback: 84
+      lag: 0
+      failure_mode: Slow to turn at regime changes.
+    - name: volume_ratio
+      role: state
+      hypothesis: Tick volume of the cross bar over the mean of the previous 20 cash bars measures the participation behind the cross.
+      inputs: tick volume (15m)
+      lookback: 21
+      lag: 0
+      failure_mode: Tick volume follows the time of day; the opening hour is always heavier.
+
+metrics:
+  selection: rank_ic
+  report: [rank_ic, ic_ir, net_sharpe, deflated_sharpe, max_drawdown, turnover, break_even_cost_bps]
+
+evaluation:
+  protocol: walk_forward
+  n_splits: 60
+  train_size: 60D
+  val_size: 30D
+  data_start: 2019-07-16
+  holdout:
+    start: 2026-06-16
+    end: 2026-12-16
