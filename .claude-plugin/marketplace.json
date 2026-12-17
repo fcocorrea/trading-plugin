@@ -1,0 +1,15 @@
+{
+  "name": "trading-research-framework",
+  "description": "Marketplace local del framework de investigación cuantitativa.",
+  "owner": {
+    "name": "Francisco Correa"
+  },
+  "plugins": [
+    {
+      "name": "trading",
+      "source": "./",
+      "description": "Multi-market quant research lab following the Machine Learning for Trading workflow. Research and simulation only.",
+      "version": "0.1.0"
+    }
+  ]
+}
