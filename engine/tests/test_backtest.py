@@ -267,3 +267,91 @@ def test_deflated_sharpe_falls_back_to_the_sampling_variance_and_penalizes_more_
     many = deflated_sharpe(summary, [0.05], 8, 8760)
     assert many["variance_source"] == "sampling_variance"
     assert many["probability"] < single["probability"]
+
+
+STRUCTURAL_STRATEGY = '''
+import polars as pl
+
+
+def signals(bars):
+    imbalance = ((pl.col("buy_volume") - pl.col("sell_volume")) / pl.col("volume")).fill_nan(0.0)
+    side = pl.when(imbalance > 0.2).then(1).when(imbalance < -0.2).then(-1).otherwise(0)
+    swing_low = pl.min_horizontal(pl.col("low").rolling_min(5), pl.col("close") * 0.999)
+    swing_high = pl.max_horizontal(pl.col("high").rolling_max(5), pl.col("close") * 1.001)
+    level = pl.when(side > 0).then(swing_low).when(side < 0).then(swing_high)
+    return bars.select(side.alias("side"), {level}.alias("invalidation"))
+'''
+
+
+def _structural_strategy(level: str = "level") -> str:
+    return STRUCTURAL_STRATEGY.format(level=level)
+
+
+def _structural_profile(data: dict) -> None:
+    tm = data["trade_management"]
+    tm["stop_loss"] = {"method": "structural", "buffer_atr": 0.25}
+    tm["take_profit"] = {"reward_risk": 2.0}
+    tm["break_even"] = {"enabled": True, "trigger_r": 1.0, "offset_atr": 0.0}
+
+
+def test_structural_stops_are_simulated_and_logged(planted):
+    _risk_profile(planted, edit=_structural_profile)
+    exp_dir = _experiment(planted, strategy=_structural_strategy())
+    report = run_backtest(exp_dir, draws=10, progress=quiet)
+    assert report.result["summary"]["n_trades"] > 0
+    assert report.result["random_baseline"] is not None
+    assert _rows(exp_dir)[0]["status"] == "ok"
+
+
+def test_structural_stops_need_the_invalidation_column(planted):
+    _risk_profile(planted, edit=_structural_profile)
+    with pytest.raises(TradingError, match="'invalidation' column"):
+        run_backtest(_experiment(planted), draws=5, progress=quiet)
+
+
+def test_invalidation_on_the_wrong_side_of_the_close_is_refused(planted):
+    _risk_profile(planted, edit=_structural_profile)
+    exp_dir = _experiment(planted, strategy=_structural_strategy(level='(pl.col("close") * 1.01)'))
+    with pytest.raises(TradingError, match="below the close for a long"):
+        run_backtest(exp_dir, draws=5, progress=quiet)
+
+
+FUTURE_LEVEL_STRATEGY = '''
+import polars as pl
+
+
+def signals(bars):
+    level = pl.min_horizontal(pl.col("low").shift(-1) * 0.99, pl.col("close") * 0.999)
+    return bars.select(pl.lit(1).alias("side"), level.alias("invalidation"))
+'''
+
+
+def test_invalidation_that_reads_the_future_is_refused(planted):
+    _risk_profile(planted, edit=_structural_profile)
+    exp_dir = _experiment(planted, strategy=FUTURE_LEVEL_STRATEGY)
+    with pytest.raises(LookAheadError):
+        run_backtest(exp_dir, draws=5, progress=quiet)
+
+
+def test_invalidation_column_is_ignored_with_atr_stops_and_says_so(planted):
+    report = run_backtest(_experiment(planted, strategy=_structural_strategy()), draws=5, progress=quiet)
+    assert any("'invalidation' column" in w and "ignored" in w for w in report.warnings)
+
+
+HELD_LEVEL_STRATEGY = '''
+import polars as pl
+
+
+def signals(bars):
+    first = pl.int_range(pl.len()) == 0
+    level = pl.when(first).then(pl.col("close") * 0.99).otherwise(pl.col("close") * 1.01)
+    return bars.select(pl.lit(1).alias("side"), level.alias("invalidation"))
+'''
+
+
+def test_invalidation_is_checked_where_the_side_starts_not_where_it_is_held(planted):
+    _risk_profile(planted, edit=_structural_profile)
+    # The side starts on the first bar, before the validation windows; each window starts flat, so its first
+    # entry reads a held row whose level the price has crossed: it is skipped and counted, not refused.
+    summary = run_backtest(_experiment(planted, strategy=HELD_LEVEL_STRATEGY), draws=5, progress=quiet).result["summary"]
+    assert summary["n_trades"] == 0 and summary["skipped_invalid_stop"] > 0

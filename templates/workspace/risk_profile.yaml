@@ -10,7 +10,9 @@
 # - kill_switch:      portfolio-level controls with escalation and reinstatement (ch19).
 # - trade_management: how each trade is managed; values are pre-registered priors, calibrated
 #                     only on a calibration window and frozen before evaluation (19_risk_management/11).
-# Every distance is a multiple of ATR, never a fixed amount of price.
+# No distance is a fixed amount of price: stops sit at an ATR multiple (method: atr) or beyond the
+# level that invalidates the strategy's hypothesis plus an ATR buffer (method: structural), and the
+# structural take-profit is a multiple of the actual entry-to-stop distance.
 
 profile_version: 3
 
@@ -67,16 +69,21 @@ volatility:
 trade_management:
   risk_per_trade_pct: 1.0           # <= limits.max_risk_per_trade_pct
   stop_loss:                        # mandatory: it defines the risk of the trade and its size
-    atr_multiple: 2.0               # book prior: ATRStopConfig in 19_risk_management/02
+    method: atr                     # atr | structural
+    atr_multiple: 2.0               # atr: book prior, ATRStopConfig in 19_risk_management/02
+    buffer_atr: 0.25                # structural: the stop sits this far beyond the level that invalidates
+                                    # the strategy's hypothesis (its swing low for a long, swing high for a short)
   take_profit:                      # mandatory: it defines the reward/risk ratio at entry
-    atr_multiple: 3.0               # book prior: 3.0 / 2.0 = RR 1.5
+    atr_multiple: 3.0               # atr: book prior, 3.0 / 2.0 = RR 1.5
+    reward_risk: 2.0                # structural: target = this many times the actual entry-to-stop distance (R)
   trailing_stop:
     enabled: false
     activation_atr: 1.5             # starts trailing once price moved this far in favor
     distance_atr: 1.0               # trails this far behind the best price since activation
   break_even:
     enabled: false
-    trigger_atr: 1.0                # once price moved this far in favor...
+    trigger_atr: 1.0                # atr: once price moved this far in favor...
+    trigger_r: 1.0                  # structural: once price moved this many R in favor...
     offset_atr: 0.1                 # ...the stop moves to the cost-covering level plus this ATR cushion
   partial_closes:                   # scale-out (19_risk_management/03, section 5)
     enabled: false

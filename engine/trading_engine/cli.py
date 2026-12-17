@@ -189,7 +189,8 @@ def cmd_backtest(args) -> int:
     print(f"trades {s['n_trades']} | hit rate {_pct(s['hit_rate'])} | expectancy {_fmt(s['expectancy'], '.4f')} | "
           f"avg win {_fmt(s['avg_win'], '.4f')} / avg loss {_fmt(s['avg_loss'], '.4f')} | "
           f"skipped by minimum lot {s['skipped_min_lot']}"
-          + (f" | skipped for a non-positive stop {s['skipped_invalid_stop']}" if s["skipped_invalid_stop"] else ""))
+          + (f" | skipped for an unusable stop (non-positive, missing, or gapped through at the open) "
+             f"{s['skipped_invalid_stop']}" if s["skipped_invalid_stop"] else ""))
     print(f"Sharpe (annualized) {_fmt(s['sharpe_annualized'], '.2f')} | max drawdown {_pct(s['max_drawdown'])} | "
           f"average exposure {_pct(s['avg_exposure'])} (net {_pct(s['avg_net_exposure'], True)})"
           + (f" | halted: {s['halted']}" if s["halted"] else ""))
@@ -251,8 +252,12 @@ def cmd_check_risk(args) -> int:
           f"{account['initial_balance']} {account['currency']} = {profile.initial_balance_usd:.2f} USD")
     print(f"risk per trade: {profile.risk_per_trade_pct}% of equity (limit {limits['max_risk_per_trade_pct']}%), "
           f"total open risk <= {limits['max_total_risk_pct']}%, one position <= {limits['max_position_pct']}% of equity")
-    print(f"stop-loss {profile.stop_atr} ATR | take-profit {profile.take_profit_atr} ATR | "
-          f"reward/risk {profile.reward_risk:.2f} (allowed {rr['min']}-{rr['max']})")
+    if profile.structural:
+        print(f"stop-loss structural: {profile.stop_buffer_atr} ATR beyond the strategy's invalidation level | "
+              f"take-profit {profile.reward_risk:g} x the entry-to-stop distance (allowed {rr['min']}-{rr['max']})")
+    else:
+        print(f"stop-loss {profile.stop_atr} ATR | take-profit {profile.take_profit_atr} ATR | "
+              f"reward/risk {profile.reward_risk:.2f} (allowed {rr['min']}-{rr['max']})")
     print(f"ATR({profile.raw['volatility']['period']}) at entry, fixed for the life of the trade")
     print(f"kill switch: pause {streak['pause']} after {streak['losses']} consecutive losing trades; drawdown ladder "
           + ", ".join(f"{lvl['drawdown_pct']}% {lvl['action']}" for lvl in profile.kill_switch["drawdown_ladder"]))

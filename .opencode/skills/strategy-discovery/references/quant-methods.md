@@ -66,9 +66,11 @@ to be before they are. Direction comes from the signal; GARCH only says how much
 **How to use it here.** A `state` family (`garch_vol`, `garch_vol_ratio = σ_t / ATR_t`,
 `garch_z = r_t / σ_t`). Fit `μ, ω, α, β` by maximum likelihood on **data before the first validation
 window**, freeze them and filter forward. Use the forecast as an entry gate ("no trades in the top
-volatility decile", or only when `garch_vol_ratio` says the ATR stop is wide enough) or to
-standardize returns before the model. Stop distance and position size come from the ATR of the risk
-profile and the backtest applies them to every strategy; a strategy cannot change them.
+volatility decile", or only when `garch_vol_ratio` says the stop is wide enough) or to
+standardize returns before the model. Stop distance and position size come from the risk profile
+(the structural level of the strategy plus the profile's buffer, or the ATR multiple) and the
+backtest applies them to every strategy; a strategy cannot change the buffer, the multiple or the
+target.
 
 **Pitfall.** Parameters are unstable across folds and regimes; with a few hundred bars the MLE is
 noisy. Fat tails mean the Gaussian likelihood is optimistic: use a Student-t likelihood or compare

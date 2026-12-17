@@ -139,3 +139,55 @@ def test_cli_check_risk(profile_path, capsys):
     assert "pause 2h after 3 consecutive losing trades" in out
     assert "RSI" not in out
     assert "warning: broker conditions not confirmed yet" in out
+
+
+def _structural(path: Path, **take_profit) -> None:
+    _edit(path, "trade_management", "stop_loss", {"method": "structural", "buffer_atr": 0.25})
+    _edit(path, "trade_management", "take_profit", {"reward_risk": 2.0, **take_profit})
+
+
+def test_structural_stop_takes_the_target_from_the_actual_risk(profile_path):
+    _structural(profile_path)
+    profile = load_risk_profile(profile_path)
+    assert profile.structural and profile.stop_method == "structural"
+    assert (profile.stop_buffer_atr, profile.reward_risk) == (0.25, 2.0)
+    assert (profile.stop_atr, profile.take_profit_atr) == (None, None)
+
+
+def test_template_declares_the_atr_method(profile_path):
+    profile = load_risk_profile(profile_path)
+    assert profile.stop_method == "atr" and not profile.structural and profile.stop_buffer_atr is None
+
+
+@pytest.mark.parametrize("stop_loss, take_profit, message", [
+    ({"method": "swing"}, {"reward_risk": 2.0}, "stop_loss.method"),
+    ({"method": "structural"}, {"reward_risk": 2.0}, "buffer_atr must be a number"),
+    ({"method": "structural", "buffer_atr": -0.1}, {"reward_risk": 2.0}, "out of range"),
+    ({"method": "structural", "buffer_atr": 0.25}, {"atr_multiple": 4.0}, "reward_risk must be a number"),
+    ({"method": "structural", "buffer_atr": 0.25}, {"reward_risk": 4.0}, "outside the personal range"),
+])
+def test_structural_stop_rule_violations_are_rejected(profile_path, stop_loss, take_profit, message):
+    _edit(profile_path, "trade_management", "stop_loss", stop_loss)
+    _edit(profile_path, "trade_management", "take_profit", take_profit)
+    with pytest.raises(TradingError, match=message):
+        load_risk_profile(profile_path)
+
+
+def test_structural_break_even_is_measured_in_r(profile_path):
+    _structural(profile_path)
+    _edit(profile_path, "trade_management", "break_even", {"enabled": True, "trigger_r": 1.0, "offset_atr": 0.0})
+    load_risk_profile(profile_path)
+    _edit(profile_path, "trade_management", "break_even", {"enabled": True, "trigger_r": 2.0, "offset_atr": 0.0})
+    with pytest.raises(TradingError, match="break_even.trigger_r"):
+        load_risk_profile(profile_path)
+    _edit(profile_path, "trade_management", "break_even", {"enabled": True, "trigger_atr": 2.0, "offset_atr": 0.0})
+    with pytest.raises(TradingError, match="trigger_r must be a number"):
+        load_risk_profile(profile_path)
+
+
+def test_cli_check_risk_describes_the_structural_stop(profile_path, capsys):
+    _structural(profile_path)
+    assert main(["check-risk"]) == 0
+    out = capsys.readouterr().out
+    assert "stop-loss structural: 0.25 ATR beyond the strategy's invalidation level" in out
+    assert "take-profit 2 x the entry-to-stop distance" in out

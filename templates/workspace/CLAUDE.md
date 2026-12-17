@@ -15,7 +15,7 @@ Copy this file to the root of your workspace repository (not the plugin's).
 
 ## Personal risk management
 - `risk_profile.yaml` at the workspace root holds the user's personal risk rules; follow the `risk-management` skill and validate it with `trading-engine check-risk`.
-- At most 1% of equity at risk per trade and 3% across all open trades, one position at most 25% of equity; a 2-hour pause after 3 consecutive losing trades across the portfolio, plus a graduated drawdown kill switch; reward/risk between 1.5 and 3; every distance in ATR multiples, never in price units.
+- At most 1% of equity at risk per trade and 3% across all open trades, one position at most 25% of equity; a 2-hour pause after 3 consecutive losing trades across the portfolio, plus a graduated drawdown kill switch; reward/risk between 1.5 and 3. With structural stops (`stop_loss.method: structural`) the stop sits beyond the level that invalidates the strategy's hypothesis plus a buffer in ATR, and the take-profit at the profile's reward/risk times the actual stop distance; otherwise stop and target are ATR multiples. Never a fixed amount of price.
 - Where a personal rule and the book differ, the book wins; the `risk-management` skill records each decision.
 - The simulated account is not tied to any broker or platform. Its broker conditions (leverage, margin call, stop-out, symbol specifications) come from the user, never from memory: ask how they want to fill them.
 - Never loosen a value under `limits` or `kill_switch`: only the user changes them.

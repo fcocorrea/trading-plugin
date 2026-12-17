@@ -2,9 +2,14 @@
 
 The strategy lives in the experiment folder as strategy.py and defines
 `signals(bars) -> DataFrame` with an integer column `side` (+1 long, -1 short, 0 flat): the position
-wanted after the close of each bar. It must be causal, like a feature family. Everything else (the
-fills, ATR stops and targets, sizing, costs, kill switches, folds, baselines and the Deflated
-Sharpe) is done here, the same way for every strategy, so results compare.
+wanted after the close of each bar. When the risk profile uses structural stops it also returns a
+float column `invalidation`: on every row with a side, the price whose break invalidates the trade
+(a swing low below the close for a long, a swing high above it for a short). It is checked where the
+side starts; on the rows that hold it, it is read only if the engine re-enters after a stop or a
+target, and a missing level or one the price has already crossed skips that re-entry. It must be causal, like
+a feature family. Everything else (the fills, the stop beyond the invalidation level or at an ATR
+multiple, the target, sizing, costs, kill switches, folds, baselines and the Deflated Sharpe) is done
+here, the same way for every strategy, so results compare.
 
 The sealed holdout is never read: data is loaded strictly before its start.
 """
@@ -112,6 +117,7 @@ def _sim_config(setup: dict, profile: RiskProfile, symbol: str) -> tuple[SimConf
     streak = profile.kill_switch["consecutive_losses"]
     break_even = profile.management.get("break_even") or {}
     be_enabled = bool(break_even.get("enabled"))
+    structural = profile.structural
     cfg = SimConfig(
         initial_equity=profile.initial_balance_usd,
         risk_per_trade=profile.risk_per_trade_pct / 100.0,
@@ -124,8 +130,11 @@ def _sim_config(setup: dict, profile: RiskProfile, symbol: str) -> tuple[SimConf
         loss_streak=int(streak["losses"]),
         pause_us=int(profile.pause.total_seconds() * 1_000_000),
         ladder=ladder,
-        break_even_trigger_atr=float(break_even["trigger_atr"]) if be_enabled else None,
+        break_even_trigger_atr=float(break_even["trigger_atr"]) if be_enabled and not structural else None,
         break_even_offset_atr=float(break_even.get("offset_atr", 0.0)) if be_enabled else 0.0,
+        structural_buffer_atr=profile.stop_buffer_atr,
+        reward_risk=profile.reward_risk if structural else None,
+        break_even_trigger_r=float(break_even["trigger_r"]) if be_enabled and structural else None,
     )
     return cfg, warnings
 
@@ -138,13 +147,14 @@ def _tradable(bars: pl.DataFrame, rules, cadence_us: int) -> np.ndarray:
     return np.array([bool(t) and rules.is_tradable(int(o)) for t, o in zip(traded, opens_us)], dtype=bool)
 
 
-def _side(module, bars: pl.DataFrame, allowed: tuple[int, ...]) -> np.ndarray:
-    try:
-        out = module.signals(bars)
-    except Exception as e:  # noqa: BLE001 - user code
-        raise TradingError(f"{STRATEGY_FILE}: signals failed: {type(e).__name__}: {e}") from e
-    if not isinstance(out, pl.DataFrame) or "side" not in out.columns or out.height != bars.height:
-        raise TradingError(f"{STRATEGY_FILE}: signals must return a DataFrame with a 'side' column and one row per bar")
+@dataclass(frozen=True)
+class _Signal:
+    side: np.ndarray
+    invalidation: np.ndarray | None   # read only with structural stops; NaN on rows without a side
+    returns_invalidation: bool
+
+
+def _side_column(out: pl.DataFrame, allowed: tuple[int, ...]) -> np.ndarray:
     column = out["side"].fill_null(0)
     if not column.dtype.is_numeric():
         raise TradingError(f"{STRATEGY_FILE}: 'side' must be numeric, not {column.dtype}")
@@ -158,13 +168,55 @@ def _side(module, bars: pl.DataFrame, allowed: tuple[int, ...]) -> np.ndarray:
     return side.astype(np.int8)
 
 
-def _check_causality(module, bars: pl.DataFrame, allowed: tuple[int, ...], full: np.ndarray) -> None:
+def _invalidation_column(out: pl.DataFrame, bars: pl.DataFrame, side: np.ndarray) -> np.ndarray:
+    if "invalidation" not in out.columns:
+        raise TradingError(
+            f"{STRATEGY_FILE}: risk_profile.yaml uses structural stops, so signals must also return an "
+            "'invalidation' column: on every row with a side, the price whose break invalidates the trade "
+            "(below the close for a long, above it for a short, where the side starts)"
+        )
+    column = out["invalidation"]
+    if not column.dtype.is_numeric():
+        raise TradingError(f"{STRATEGY_FILE}: 'invalidation' must be numeric, not {column.dtype}")
+    level = column.cast(pl.Float64).fill_null(float("nan")).to_numpy().copy()
+    close = bars["close"].to_numpy()
+    active = side != 0
+    opening = active & (side != np.concatenate(([0], side[:-1])))
+    with np.errstate(invalid="ignore"):
+        valid = np.isfinite(level) & (level > 0) & (side * (close - level) > 0)
+    wrong = np.flatnonzero(opening & ~valid)
+    if len(wrong):
+        t = int(wrong[0])
+        raise TradingError(
+            f"{STRATEGY_FILE}: at {bars['ts'][t]} the side turns {int(side[t])} with close {close[t]} and invalidation "
+            f"{level[t]}: it must be a positive price below the close for a long and above it for a short "
+            f"({len(wrong)} rows like this)"
+        )
+    level[~active] = np.nan
+    return level
+
+
+def _signal(module, bars: pl.DataFrame, allowed: tuple[int, ...], structural: bool) -> _Signal:
+    try:
+        out = module.signals(bars)
+    except Exception as e:  # noqa: BLE001 - user code
+        raise TradingError(f"{STRATEGY_FILE}: signals failed: {type(e).__name__}: {e}") from e
+    if not isinstance(out, pl.DataFrame) or "side" not in out.columns or out.height != bars.height:
+        raise TradingError(f"{STRATEGY_FILE}: signals must return a DataFrame with a 'side' column and one row per bar")
+    side = _side_column(out, allowed)
+    invalidation = _invalidation_column(out, bars, side) if structural else None
+    return _Signal(side, invalidation, "invalidation" in out.columns)
+
+
+def _check_causality(module, bars: pl.DataFrame, allowed: tuple[int, ...], full: _Signal, structural: bool) -> None:
     for fraction in CAUSALITY_CUTS:
         cut = int(bars.height * fraction)
         if cut < 2:
             continue
-        truncated = _side(module, bars.head(cut), allowed)
-        if not np.array_equal(full[:cut], truncated):
+        truncated = _signal(module, bars.head(cut), allowed, structural)
+        same = np.array_equal(full.side[:cut], truncated.side) and (
+            not structural or np.array_equal(full.invalidation[:cut], truncated.invalidation, equal_nan=True))
+        if not same:
             raise featureset.LookAheadError(
                 f"{STRATEGY_FILE}: the signal changes when data after {bars['ts'][cut - 1]} is removed: "
                 "it reads the future"
@@ -248,14 +300,18 @@ def run_backtest(path: str | Path, *, rerun: bool = False, draws: int = DEFAULT_
     res = catalog.resolve(symbol, requires=universe["requires"])
     progress(f"loading data [{exp.data_start:%Y-%m-%d}, {exp.holdout[0]:%Y-%m-%d}) - the holdout stays sealed")
     bars_df, days, _ = load_bars(res, exp.data_start, exp.holdout[0], decision["bar_type"], exp.cadence)
-    side = _side(module, bars_df, allowed)
-    _check_causality(module, bars_df, allowed, side)
+    structural = profile.structural
+    signal = _signal(module, bars_df, allowed, structural)
+    _check_causality(module, bars_df, allowed, signal, structural)
+    if signal.returns_invalidation and not structural:
+        warnings.append("signals returns an 'invalidation' column, but risk_profile.yaml uses ATR stops: it is ignored")
     ts_us = bars_df["ts"].dt.epoch("us").to_numpy()
     market_cfg = catalog.load_markets()[universe["market"]]
     tradable = _tradable(bars_df, markets.build_rules(market_cfg, setup["costs"]),
                          int(exp.cadence.total_seconds() * 1_000_000))
     atr = indicators.atr(bars_df, int(profile.raw["volatility"]["period"])).fill_null(float("nan")).to_numpy()
-    bars = Bars(ts_us, *(bars_df[c].to_numpy() for c in ("open", "high", "low", "close")), atr, side, tradable)
+    bars = Bars(ts_us, *(bars_df[c].to_numpy() for c in ("open", "high", "low", "close")), atr, signal.side, tradable,
+                signal.invalidation)
     windows, label = _windows(exp, ts_us)
     untradable = sum(int((~tradable[lo:hi]).sum()) for lo, hi in windows)
     if untradable:

@@ -2,7 +2,14 @@
 
 The profile lives in the workspace (risk_profile.yaml) because risk tolerance is personal. It holds
 the simulated account, hard limits, portfolio kill switches and a trade-management configuration
-that must stay within the limits. Every distance is a multiple of ATR, never a fixed amount of price.
+that must stay within the limits. Distances are never a fixed amount of price.
+
+The stop-loss has two methods:
+- `atr`: the stop sits `atr_multiple` ATR from the entry and the take-profit `atr_multiple` ATR away.
+- `structural`: the strategy names the price that invalidates its hypothesis (a swing low for a long,
+  a swing high for a short), the stop sits `buffer_atr` ATR beyond it, and the take-profit sits
+  `reward_risk` times the actual entry-to-stop distance away. Break-even is then measured in R, the
+  initial entry-to-stop distance (`trigger_r`).
 Where a personal rule and Machine Learning for Trading differ, the book wins (ch17, ch19).
 """
 from __future__ import annotations
@@ -24,19 +31,29 @@ REINSTATEMENTS = ("pause_elapsed",)
 LABEL_FIELDS = ("broker", "type", "platform")
 ACCOUNT_SPECS = ("leverage", "margin_call_level_pct", "stop_out_level_pct")
 SYMBOL_SPECS = ("contract_size", "min_lot", "lot_step", "max_lot", "swap_long", "swap_short")
+STOP_METHODS = ("atr", "structural")
 
 
 @dataclass(frozen=True)
 class RiskProfile:
+    """`stop_atr` and `take_profit_atr` are set for the `atr` method only; `stop_buffer_atr` for the
+    `structural` method only. `reward_risk` is the take-profit distance over the stop distance in both."""
+
     path: Path
     raw: dict
     risk_per_trade_pct: float
-    stop_atr: float
-    take_profit_atr: float
+    stop_method: str
+    stop_atr: float | None
+    take_profit_atr: float | None
+    stop_buffer_atr: float | None
     reward_risk: float
     pause: timedelta
     initial_balance_usd: float
     warnings: list[str] = field(default_factory=list)
+
+    @property
+    def structural(self) -> bool:
+        return self.stop_method == "structural"
 
     @property
     def account(self) -> dict:
@@ -165,38 +182,77 @@ def _check_kill_switch(ks: dict) -> timedelta:
     return pause
 
 
-def _check_management(tm: dict, max_risk: float, rr_min: float, rr_max: float) -> tuple[float, float, float, float]:
-    risk = _number(tm, "risk_per_trade_pct", "trade_management")
-    if risk > max_risk:
-        raise TradingError(
-            f"trade_management.risk_per_trade_pct = {risk} exceeds the personal limit of {max_risk}% of equity"
-        )
-    stop = _number(_mapping(tm, "stop_loss", "trade_management"), "atr_multiple", "trade_management.stop_loss")
-    target = _number(_mapping(tm, "take_profit", "trade_management"), "atr_multiple", "trade_management.take_profit")
+@dataclass(frozen=True)
+class _Exits:
+    method: str
+    stop_atr: float | None
+    take_profit_atr: float | None
+    buffer_atr: float | None
+    reward_risk: float
+
+
+def _check_exits(tm: dict, rr_min: float, rr_max: float) -> _Exits:
+    stop_loss = _mapping(tm, "stop_loss", "trade_management")
+    take_profit = _mapping(tm, "take_profit", "trade_management")
+    method = stop_loss.get("method", "atr")
+    if method not in STOP_METHODS:
+        raise TradingError(f"trade_management.stop_loss.method must be one of {STOP_METHODS}")
+    if method == "structural":
+        buffer = _number(stop_loss, "buffer_atr", "trade_management.stop_loss", strict_low=False)
+        rr = _number(take_profit, "reward_risk", "trade_management.take_profit")
+        if not rr_min <= rr <= rr_max:
+            raise TradingError(
+                f"trade_management.take_profit.reward_risk = {rr}, outside the personal range [{rr_min}, {rr_max}]"
+            )
+        return _Exits(method, None, None, buffer, rr)
+    stop = _number(stop_loss, "atr_multiple", "trade_management.stop_loss")
+    target = _number(take_profit, "atr_multiple", "trade_management.take_profit")
     rr = target / stop
     if not rr_min <= rr <= rr_max:
         raise TradingError(
             f"reward/risk = take_profit {target} ATR / stop_loss {stop} ATR = {rr:.2f}, "
             f"outside the personal range [{rr_min}, {rr_max}]"
         )
+    return _Exits(method, stop, target, None, rr)
+
+
+def _check_break_even(be: dict, exits: _Exits) -> None:
+    where = "trade_management.break_even"
+    offset = _number(be, "offset_atr", where, strict_low=False)
+    if exits.method == "structural":
+        trigger_r = _number(be, "trigger_r", where)
+        if trigger_r >= exits.reward_risk:
+            raise TradingError(f"{where}.trigger_r must be below the take-profit reward/risk ({exits.reward_risk})")
+        return
+    trigger = _number(be, "trigger_atr", where)
+    if trigger >= exits.take_profit_atr:
+        raise TradingError(f"{where}.trigger_atr must be below the take-profit distance ({exits.take_profit_atr} ATR)")
+    if offset >= trigger:
+        raise TradingError(f"{where}.offset_atr must be below trigger_atr")
+
+
+def _check_management(tm: dict, max_risk: float, rr_min: float, rr_max: float) -> tuple[float, _Exits]:
+    risk = _number(tm, "risk_per_trade_pct", "trade_management")
+    if risk > max_risk:
+        raise TradingError(
+            f"trade_management.risk_per_trade_pct = {risk} exceeds the personal limit of {max_risk}% of equity"
+        )
+    exits = _check_exits(tm, rr_min, rr_max)
+    rr = exits.reward_risk
 
     where = "trade_management.trailing_stop"
     trailing = _mapping(tm, "trailing_stop", "trade_management")
     if _enabled(trailing, where):
         activation = _number(trailing, "activation_atr", where)
         _number(trailing, "distance_atr", where)
-        if activation >= target:
-            raise TradingError(f"{where}.activation_atr must be below the take-profit distance ({target} ATR)")
+        if exits.take_profit_atr is not None and activation >= exits.take_profit_atr:
+            raise TradingError(
+                f"{where}.activation_atr must be below the take-profit distance ({exits.take_profit_atr} ATR)")
 
     where = "trade_management.break_even"
     be = _mapping(tm, "break_even", "trade_management")
     if _enabled(be, where):
-        trigger = _number(be, "trigger_atr", where)
-        offset = _number(be, "offset_atr", where, strict_low=False)
-        if trigger >= target:
-            raise TradingError(f"{where}.trigger_atr must be below the take-profit distance ({target} ATR)")
-        if offset >= trigger:
-            raise TradingError(f"{where}.offset_atr must be below trigger_atr")
+        _check_break_even(be, exits)
 
     where = "trade_management.partial_closes"
     partial = _mapping(tm, "partial_closes", "trade_management")
@@ -217,7 +273,7 @@ def _check_management(tm: dict, max_risk: float, rr_min: float, rr_max: float) -
             previous = at
         if closed >= 100:
             raise TradingError(f"{where}: partial closes add up to {closed}%; leave part for take-profit or stop")
-    return risk, stop, target, rr
+    return risk, exits
 
 
 def load_risk_profile(path: str | Path | None = None) -> RiskProfile:
@@ -241,5 +297,6 @@ def load_risk_profile(path: str | Path | None = None) -> RiskProfile:
         raise TradingError("volatility.period must be an integer >= 2")
     if volatility.get("at") != "entry":
         raise TradingError("volatility.at must be 'entry': distances use the ATR known before the trade, fixed for its life")
-    risk, stop, target, rr = _check_management(_mapping(raw, "trade_management", "profile"), max_risk, rr_min, rr_max)
-    return RiskProfile(p, raw, risk, stop, target, rr, pause, balance_usd, warnings)
+    risk, exits = _check_management(_mapping(raw, "trade_management", "profile"), max_risk, rr_min, rr_max)
+    return RiskProfile(p, raw, risk, exits.method, exits.stop_atr, exits.take_profit_atr, exits.buffer_atr,
+                       exits.reward_risk, pause, balance_usd, warnings)

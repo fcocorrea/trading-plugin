@@ -44,17 +44,31 @@ def random_timing_baseline(bars: Bars, windows: list[tuple[int, int]], cfg: SimC
                            strategy: list[SimResult], draws: int, seed: int) -> dict | None:
     """The strategy's own signal rotated by a random offset inside each window: the same number of
     trades, sides and holding times, with the same stops, targets, sizing, costs and kill switches,
-    but entries unrelated to what follows. None when the strategy made no trades."""
+    but entries unrelated to what follows. None when the strategy made no trades.
+
+    With structural stops the invalidation level is a price of its own moment, so it cannot move with
+    the signal. What rotates is its distance from the decision close in ATR, which is placed again
+    around the close and the ATR of the bar the signal lands on: the same stop geometry, random timing."""
     if not any(r.trades for r in strategy):
         return None
     rng = np.random.default_rng(seed)
     original = bars.side
     work = original.copy()
-    shifted = replace(bars, side=work)
+    distance = None
+    if bars.invalidation is not None:
+        with np.errstate(invalid="ignore", divide="ignore"):
+            distance = original * (bars.close - bars.invalidation) / bars.atr
+        shifted = replace(bars, side=work, invalidation=np.full_like(distance, np.nan))
+    else:
+        shifted = replace(bars, side=work)
     outcomes = []
     for _ in range(draws):
         for lo, hi in windows:
-            work[lo:hi] = np.roll(original[lo:hi], int(rng.integers(1, hi - lo)))
+            offset = int(rng.integers(1, hi - lo))
+            work[lo:hi] = np.roll(original[lo:hi], offset)
+            if distance is not None:
+                rotated = np.roll(distance[lo:hi], offset)
+                shifted.invalidation[lo:hi] = bars.close[lo:hi] - work[lo:hi] * rotated * bars.atr[lo:hi]
         outcomes.append(compound(fold_returns(run_windows(shifted, windows, cfg), cfg.initial_equity)))
     returns = np.array(outcomes)
     return {

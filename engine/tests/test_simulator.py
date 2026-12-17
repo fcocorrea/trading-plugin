@@ -1,3 +1,4 @@
+import math
 from dataclasses import replace
 from datetime import datetime, timedelta
 
@@ -5,9 +6,10 @@ import numpy as np
 import polars as pl
 import pytest
 
+from trading_engine.backtest import analysis
 from trading_engine.backtest.analysis import hold_baseline
 from trading_engine.backtest.simulator import (
-    Bars, ContractSpec, Costs, LadderLevel, SimConfig, barrier_fill, position_quantity, simulate,
+    Bars, ContractSpec, Costs, LadderLevel, SimConfig, SimResult, barrier_fill, position_quantity, simulate,
 )
 
 HOUR_US = 3_600_000_000
@@ -352,3 +354,97 @@ def test_parity_with_ml4t_backtest_fills_and_costs():
     assert buy.price == pytest.approx(trade.entry_price)
     assert sell.price == pytest.approx(trade.exit_price)
     assert float(result["final_value"]) - 1000.0 == pytest.approx(trade.net)
+
+
+NAN = math.nan
+
+
+def structural(**overrides) -> SimConfig:
+    return cfg(**{"stop_atr": None, "take_profit_atr": None, "structural_buffer_atr": 0.5, "reward_risk": 2.0,
+                  **overrides})
+
+
+def with_levels(b: Bars, levels) -> Bars:
+    return replace(b, invalidation=np.array(levels, float))
+
+
+def test_structural_stop_sits_beyond_the_level_and_the_target_at_twice_the_risk():
+    # Decision at bar 0 names a swing low at 97: stop 97 - 0.5 ATR = 96.5. Fill at 100, so R = 3.5 and the
+    # target is 100 + 2 x 3.5 = 107. Risk 10 over 3.5 -> 2.857 units. Bar 2 reaches 107.5 -> target at 107.
+    b = with_levels(bars(opens=flat(), highs=[100, 101, 107.5, 100, 100, 100], lows=[100, 99, 100, 100, 100, 100],
+                         closes=flat(), side=[1, 1, 0, 0, 0, 0]), [97, 97, NAN, NAN, NAN, NAN])
+    (t,) = simulate(b, 0, 6, structural()).trades
+    assert (t.reason, t.exit_price) == ("take_profit", 107.0)
+    assert t.qty == pytest.approx(2.857)
+    assert t.net == pytest.approx(2.857 * 7.0)
+
+
+def test_structural_short_stops_beyond_the_swing_high():
+    # Swing high 102: stop 102.5, R 2.5, target 95. Bar 2 trades up to 103 -> stopped at 102.5 for -1% of equity.
+    b = with_levels(bars(opens=flat(), highs=[100, 101, 103, 100, 100, 100], lows=[100, 99, 99, 100, 100, 100],
+                         closes=flat(), side=[-1, -1, 0, 0, 0, 0]), [102, 102, NAN, NAN, NAN, NAN])
+    (t,) = simulate(b, 0, 6, structural()).trades
+    assert (t.side, t.reason, t.exit_price, t.qty) == (-1, "stop_loss", 102.5, 4.0)
+    assert t.net == pytest.approx(-10.0)
+
+
+def test_open_gapping_through_the_structural_stop_skips_the_entry():
+    # Swing low 99.8 -> stop 99.3; the next bar opens at 99, below it: the hypothesis is invalidated before entry.
+    opens = [100, 99, 99, 99, 99, 99]
+    b = with_levels(bars(opens=opens, highs=opens, lows=opens, closes=opens, side=[1, 0, 0, 0, 0, 0]),
+                    [99.8, NAN, NAN, NAN, NAN, NAN])
+    r = simulate(b, 0, 6, structural())
+    assert r.trades == [] and r.skipped_invalid_stop == 1 and r.skipped_min_lot == 0
+
+
+def test_missing_invalidation_level_skips_the_entry():
+    b = with_levels(bars(opens=flat(), highs=flat(), lows=flat(), closes=flat(), side=[1, 0, 0, 0, 0, 0]),
+                    [NAN] * 6)
+    r = simulate(b, 0, 6, structural())
+    assert r.trades == [] and r.skipped_invalid_stop == 1
+
+
+def test_structural_method_needs_invalidation_levels():
+    with pytest.raises(ValueError, match="invalidation"):
+        simulate(bars(opens=flat(), highs=flat(), lows=flat(), closes=flat(), side=[1, 0, 0, 0, 0, 0]),
+                 0, 6, structural())
+
+
+def test_structural_break_even_triggers_at_one_r():
+    # Stop 96.5, R 3.5: the trigger is 103.5. Bar 2 reaches 104, so from bar 3 the stop is the cost-free
+    # level (the entry, without costs) and bar 3's dip to 99.9 closes the trade flat.
+    b = with_levels(bars(opens=[100, 100, 101, 102, 100, 100], highs=[100, 101, 104, 102, 100, 100],
+                         lows=[100, 99.5, 100.5, 99.9, 100, 100], closes=[100, 100.5, 103, 100, 100, 100],
+                         side=[1, 1, 1, 0, 0, 0]), [97, 97, 97, NAN, NAN, NAN])
+    (t,) = simulate(b, 0, 6, structural(break_even_trigger_r=1.0)).trades
+    assert (t.reason, t.exit_bar, t.exit_price) == ("stop_loss", 3, 100.0)
+    assert t.net == pytest.approx(0.0, abs=1e-9)
+    (no_be,) = simulate(b, 0, 6, structural()).trades
+    assert (no_be.reason, no_be.exit_bar) == ("signal", 4)
+
+
+def test_random_timing_moves_the_structural_stop_distance_in_atr(monkeypatch):
+    # The strategy's long names a level 3 ATR below the close. Wherever the rotation lands it, the level
+    # must be 3 ATR below that bar's close, with that bar's ATR.
+    n = 40
+    closes = 100.0 + np.arange(n)
+    side = np.zeros(n, dtype=np.int8)
+    side[5] = 1
+    levels = np.full(n, NAN)
+    atr = 1.0 + 0.1 * np.arange(n)
+    levels[5] = closes[5] - 3.0 * atr[5]
+    b = Bars(ts_us=(np.arange(n) + 1) * HOUR_US, open=closes, high=closes + 1, low=closes - 1, close=closes,
+             atr=atr, side=side, invalidation=levels)
+    strategy = [simulate(b, 0, n, structural())]
+    assert strategy[0].trades
+    seen = []
+
+    def capture(shifted, windows, config):
+        (row,) = np.flatnonzero(shifted.side)
+        seen.append((shifted.close[row] - shifted.invalidation[row]) / shifted.atr[row])
+        return [SimResult(np.array([config.initial_equity]), np.zeros(1)) for _ in windows]
+
+    monkeypatch.setattr(analysis, "run_windows", capture)
+    analysis.random_timing_baseline(b, [(0, n)], structural(), strategy, draws=5, seed=1)
+    assert seen == pytest.approx([3.0] * 5)
+    assert np.array_equal(b.invalidation, levels, equal_nan=True)
